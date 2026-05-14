@@ -115,21 +115,32 @@ const sortedConversations = conversations
                             partner?.email?.split("@")[0] ||
                             "Người dùng";
                         const lastMsg = c.messages?.[0];
+                        const isUnread = lastMsg && !lastMsg.is_read && lastMsg.sender_id !== decoded?.user_id;
+
                         return (
                             <DropdownMenuItem
                                 key={c.id}
                                 onClick={() => onSelectConversation(c)}
-                                className="flex items-center gap-3 p-2 hover:bg-slate-800 rounded-lg cursor-pointer"
+                                className={`flex items-center gap-3 p-2 rounded-lg cursor-pointer transition-all duration-200
+                                    ${isUnread ? "bg-purple-900/40 hover:bg-purple-900/60" : "hover:bg-slate-800"}
+                                `}
                             >
-                                <AvatarPlaceholder name={name} />
+                                <div className="relative">
+                                    <AvatarPlaceholder name={name} />
+                                    {isUnread && (
+                                        <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-blue-500 rounded-full border-2 border-slate-900 animate-pulse" />
+                                    )}
+                                </div>
                                 <div className="flex-1 min-w-0">
-                                    <p className="font-semibold text-gray-100 truncate">{name}</p>
-                                    <p className="text-xs text-gray-400 truncate">
+                                    <p className={`truncate text-sm ${isUnread ? "font-bold text-white" : "font-semibold text-gray-200"}`}>
+                                        {name}
+                                    </p>
+                                    <p className={`text-xs truncate mt-0.5 ${isUnread ? "font-medium text-purple-200" : "text-gray-400"}`}>
                                         {lastMsg?.content || "Không có tin nhắn"}
                                     </p>
                                 </div>
                                 {lastMsg?.created_at && (
-                                    <p className="text-[10px] text-gray-500">
+                                    <p className={`text-[10px] ${isUnread ? "text-purple-300 font-medium" : "text-gray-500"}`}>
                                         {formatShortTime(lastMsg.created_at)}
                                     </p>
                                 )}

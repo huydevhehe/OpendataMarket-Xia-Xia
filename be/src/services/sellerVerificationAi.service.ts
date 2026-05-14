@@ -68,7 +68,7 @@ QUAN TRỌNG:
 }
   `.trim();
 
-  const userPrompt = `
+  const textPrompt = `
 Thông tin user khai trên form:
 
 - Họ tên: ${input.full_name}
@@ -79,15 +79,13 @@ Thông tin user khai trên form:
 - Số tài khoản: ${input.bank_account}
 - Mô tả shop: ${input.shop_description || "(không có)"}
 
-Ảnh CCCD:
-- Mặt trước: ${input.front_image_url}
-- Mặt sau: ${input.back_image_url}
-
-Hãy trả về JSON đúng schema đã cho. Không giải thích thêm.
+Vui lòng đối chiếu thông tin trên với 2 ảnh CCCD (Mặt trước và Mặt sau) được đính kèm. 
+Lưu ý: Chỉ trả về định dạng JSON đúng schema đã yêu cầu, không giải thích gì thêm.
 `.trim();
 
   const payload = {
-    model: "openai/gpt-4o-mini", // hoặc đổi sang model khác trên OpenRouter nếu bạn muốn
+    // Model GPT-4o-mini hoặc Gemini trên OpenRouter đều hỗ trợ chuẩn Vision này
+    model: "openai/gpt-4o-mini", 
     response_format: { type: "json_object" as const },
     messages: [
       {
@@ -96,7 +94,17 @@ Hãy trả về JSON đúng schema đã cho. Không giải thích thêm.
       },
       {
         role: "user",
-        content: userPrompt,
+        content: [
+          { type: "text", text: textPrompt },
+          {
+            type: "image_url",
+            image_url: { url: input.front_image_url },
+          },
+          {
+            type: "image_url",
+            image_url: { url: input.back_image_url },
+          },
+        ],
       },
     ],
   };

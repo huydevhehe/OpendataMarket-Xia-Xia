@@ -17,6 +17,7 @@ import WalletAdminFeature from "@/features/admin/wallet.admin";
 
 // ⭐ THÊM MỚI: KHIẾU NẠI ADMIN
 import AdminComplaintPage from "@/features/admin/complaints.admin";
+import AdminDepositPage from "@/features/admin/deposit.admin";
 
 export default function AdminHome() {
   useAuthGuard();
@@ -52,6 +53,9 @@ export default function AdminHome() {
 
             {/* ⭐ TAB MỚI: KHIẾU NẠI */}
             {tab === "complaints" && <AdminComplaintPage />}
+
+            {/* ⭐ DUYỆT NẠP TIỀN */}
+            {tab === "deposits" && <AdminDepositPage />}
 
             {tab === "settings" && <div>⚙️ Cài đặt hệ thống</div>}
           </main>

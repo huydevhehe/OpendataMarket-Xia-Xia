@@ -22,22 +22,16 @@ import uploadRouter from "./routes/upload.route";
 import sellerUploadRouter from "./routes/sellerUpload.route";
 import aiSearch from "./routes/aiSearch.route";
 import walletRoutes from "./routes/wallet.route";
-import payosRoutes from "./routes/payos.route";
+import depositRoutes from "./routes/deposit.route";
 import escrowRoutes from "./routes/escrow.route";
 import withdrawRoutes from "./routes/withdraw.route";
 import cookieParser from "cookie-parser";
 
 import complaintRoute from "./routes/complaint.route";
-import { payosWebhook } from "./controllers/payos.controller";
 
 const prisma = new PrismaClient();
 const app = express();
 const port = 3001;
-
-app.post("/payos/webhook",
-  express.raw({ type: "*/*" }),
-  payosWebhook
-);
 
 // ✅ Middleware
 app.use(
@@ -73,8 +67,7 @@ app.use("/wallet", walletRoutes);
 
 app.use("/escrow", escrowRoutes);
 app.use("/withdraw", withdrawRoutes);
-app.use("/api/payos", payosRoutes);
-app.use("/payos", payosRoutes); 
+app.use("/deposit", depositRoutes);
 
 app.use("/api/complaints", complaintRoute);
 // ⚙️ Static file
@@ -131,13 +124,13 @@ io.use(async (socket, next) => {
 });
 
 
-// 🧠 Lưu online user (user_id -> socketId)
-const onlineUsers = new Map<string, string>();
+// 🧠 Lưu online user (user_id -> { socketId, role })
+const onlineUsers = new Map<string, { socketId: string; role: string }>();
 
 io.on("connection", (socket) => {
     const user = (socket as any).user;
     console.log(`✅ User connected: ${user.user_id} (${user.role})`);
-    onlineUsers.set(user.user_id, socket.id);
+    onlineUsers.set(user.user_id, { socketId: socket.id, role: user.role });
 
     // Khi có tin nhắn gửi đi
     socket.on("send_message", async (data) => {
@@ -166,31 +159,29 @@ io.on("connection", (socket) => {
         const buyerId = convo.buyer_id;
         const sellerId = convo.seller_id;
 
-        // Người gửi
-        const senderSocket = onlineUsers.get(user.user_id);
-
         // Gửi cho buyer nếu đang online
-        const buyerSocket = onlineUsers.get(buyerId);
-        if (buyerSocket) {
-            io.to(buyerSocket).emit("receive_message", message);
+        const buyerInfo = onlineUsers.get(buyerId);
+        if (buyerInfo) {
+            io.to(buyerInfo.socketId).emit("receive_message", message);
         }
 
         // Gửi cho seller nếu đang online
-        const sellerSocket = onlineUsers.get(sellerId);
-        if (sellerSocket) {
-            io.to(sellerSocket).emit("receive_message", message);
+        const sellerInfo = onlineUsers.get(sellerId);
+        if (sellerInfo) {
+            io.to(sellerInfo.socketId).emit("receive_message", message);
         }
 
         // 🔥 QUAN TRỌNG: Gửi CHO TẤT CẢ ADMIN ĐANG ONLINE
-        for (let [uid, sid] of onlineUsers.entries()) {
-            if (uid !== buyerId && uid !== sellerId) {
-                io.to(sid).emit("receive_message", message);
+        for (let [uid, info] of onlineUsers.entries()) {
+            if (uid !== buyerId && uid !== sellerId && info.role === "admin") {
+                io.to(info.socketId).emit("receive_message", message);
             }
         }
 
         // Gửi lại cho người gửi
-        if (senderSocket) {
-            io.to(senderSocket).emit("message_sent", message);
+        const senderInfo = onlineUsers.get(user.user_id);
+        if (senderInfo) {
+            io.to(senderInfo.socketId).emit("message_sent", message);
         }
     });
 

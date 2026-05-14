@@ -42,7 +42,7 @@ export default function DatasetPreviewSection() {
     if (isLoading)
         return <div className="text-gray-400 mt-10">Đang tải dữ liệu mẫu...</div>;
     if (error)
-        return <div className="text-red-400 mt-10">Lỗi tải dữ liệu preview</div>;
+        return null; // Không có file preview thì ẩn section này đi, không hiện lỗi
 
     return (
         <section className="bg-[#0f172a]/80 border border-[#2A2E35] rounded-xl shadow-lg p-8 mt-10 space-y-8">

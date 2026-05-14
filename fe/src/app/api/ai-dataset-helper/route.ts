@@ -44,7 +44,7 @@ async function askAIWithMatchedDatasets(
       "X-Title": APP_TITLE,
     },
     body: JSON.stringify({
-      model: "nvidia/nemotron-3-super-120b-a12b:free", // hoặc model khác bạn thích
+      model: "openai/gpt-oss-120b:free", // hoặc model khác bạn thích
       temperature: 0.4,
       messages: [
         {

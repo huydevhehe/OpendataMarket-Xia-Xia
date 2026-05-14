@@ -21,7 +21,7 @@ export const getAll = async () => {
       seller: { select: { user_id: true, full_name: true } },
       category: true,
       tags: true, // 1-n, include trực tiếp là được
-      reviews: true,
+      reviews: { include: { buyer: { select: { full_name: true } } } },
     },
   });
 };
@@ -34,7 +34,7 @@ export const getAllActive = async () => {
       seller: { select: { user_id: true, full_name: true } },
       category: true,
       tags: true, // 1-n, include trực tiếp là được
-      reviews: true,
+      reviews: { include: { buyer: { select: { full_name: true } } } },
     },
   });
 };
@@ -47,7 +47,7 @@ export const getById = async (id: string) => {
       seller: { select: { user_id: true, full_name: true, bank_name: true, bank_account: true, bank_user_name: true } },
       category: true,
       tags: true, // 1-n, include trực tiếp
-      reviews: true,
+      reviews: { include: { buyer: { select: { full_name: true } } } },
     },
   });
 };
@@ -60,7 +60,7 @@ export const getBySellerId = async (sellerId: string) => {
       seller: { select: { user_id: true, full_name: true } },
       category: true,
       tags: true,
-      reviews: true,
+      reviews: { include: { buyer: { select: { full_name: true } } } },
     },
     orderBy: { created_at: "desc" },
   });
@@ -78,7 +78,7 @@ export const getBySellerName = async (sellerName: string) => {
       seller: { select: { user_id: true, full_name: true } },
       category: true,
       tags: true,
-      reviews: true,
+      reviews: { include: { buyer: { select: { full_name: true } } } },
     },
     orderBy: { created_at: "desc" },
   });

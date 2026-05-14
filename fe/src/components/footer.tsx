@@ -40,25 +40,12 @@ export function Footer() {
     { icon: Github, href: "#", label: "GitHub" },
   ];
 
-  // --- state cho form (GIỮ NGUYÊN) ---
+  // --- state cho form ---
   const [email, setEmail] = useState("");
-  const [name, setName] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
   );
-
-  // --- lấy tên user đã login (GIỮ NGUYÊN) ---
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem("user"); // tuỳ hệ thống auth của bạn
-      if (raw) {
-        const u = JSON.parse(raw);
-        if (u?.name) setName(u.name);
-        if (u?.email && !email) setEmail(u.email); // auto fill nếu có
-      }
-    } catch {}
-  }, []);
 
   const handleNewsletterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,7 +56,7 @@ export function Footer() {
       const res = await fetch("/api/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, name }), // gửi cả name để mail chào tên
+        body: JSON.stringify({ email }), 
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.message || "Đăng ký thất bại");
@@ -194,12 +181,6 @@ export function Footer() {
                   }`}
                 >
                   {msg.text}
-                </p>
-              )}
-              {name && (
-                <p className="text-[11px] text-gray-400">
-                  Đăng ký với tên:{" "}
-                  <span className="text-gray-300 font-medium">{name}</span>
                 </p>
               )}
             </form>

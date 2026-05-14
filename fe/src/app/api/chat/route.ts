@@ -399,7 +399,7 @@ function analyzeFileMeta(meta?: FileMeta) {
 /* ========= LLM ========= */
 async function callLLM(history: any[], message: string) {
   console.log("--- Calling OpenRouter ---");
-  console.log("Model:", "nvidia/nemotron-3-super-120b-a12b:free");
+  console.log("Model:", "openai/gpt-oss-120b:free");
 
   const resp = await fetch(
     "https://openrouter.ai/api/v1/chat/completions",
@@ -412,7 +412,7 @@ async function callLLM(history: any[], message: string) {
         "X-Title": APP_TITLE,
       },
       body: JSON.stringify({
-        model: "nvidia/nemotron-3-super-120b-a12b:free",
+        model: "openai/gpt-oss-120b:free",
         temperature: 0.4,
         messages: [
           {

@@ -75,7 +75,7 @@ export const getFollowConversations = async (token: string) => {
 // Admin join cuộc chat
 export const joinConversation = async (token: string, id: string) => {
   const res = await api.patch<{ success: boolean; data: Conversation }>(
-    `/chat/admin/join/${id}`,
+    `/chat/${id}/admin/join`,
     {},
     { headers: { Authorization: `Bearer ${token}` } }
   );
@@ -85,7 +85,7 @@ export const joinConversation = async (token: string, id: string) => {
 // Admin leave cuộc chat
 export const leaveConversation = async (token: string, id: string) => {
   const res = await api.patch<{ success: boolean; data: Conversation }>(
-    `/chat/admin/leave/${id}`,
+    `/chat/${id}/admin/leave`,
     {},
     { headers: { Authorization: `Bearer ${token}` } }
   );

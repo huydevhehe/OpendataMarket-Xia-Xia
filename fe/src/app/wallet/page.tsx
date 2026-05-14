@@ -122,9 +122,9 @@ export default function WalletPage() {
     });
 
   // ==========================
-  //      PAYOS TOPUP
+  //      MANUAL TOPUP
   // ==========================
-    const handleTopup = async () => {
+  const handleTopup = async () => {
     const token =
       typeof window !== "undefined"
         ? localStorage.getItem("accessToken")
@@ -141,40 +141,8 @@ export default function WalletPage() {
       return;
     }
 
-    try {
-      setTopupLoading(true);
-
-      // GỌI API BACKEND /payos/create
-      const res = await axios.post(
-        `${API_BASE}/payos/create`,
-        { amount: value },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        },
-      );
-
-     const checkoutUrl = res?.data?.data?.checkoutUrl;
-
-
-      if (!checkoutUrl) {
-        toast.error("Không tìm thấy link thanh toán Auto.");
-        return;
-      }
-
-      toast.success("Đang chuyển đến trang nạp auto ...");
-      window.location.href = checkoutUrl;
-    } catch (err: any) {
-      console.error("TOPUP ERROR:", err);
-      const msg =
-        err?.response?.data?.error ||
-        "Không thể tạo link nạp tiền. Vui lòng thử lại.";
-      toast.error(msg);
-    } finally {
-      setTopupLoading(false);
-    }
+    // Chuyển sang trang thanh toán mô phỏng
+    window.location.href = `/wallet/payment?amount=${value}`;
   };
 
 
@@ -248,7 +216,7 @@ export default function WalletPage() {
           <div>
             <h1 className="text-2xl font-semibold">Ví của tôi</h1>
             <p className="text-sm text-gray-200">
-              Xem số dư ví, lịch sử biến động và Nạp tiền tự động .
+              Xem số dư ví, lịch sử biến động và Nạp tiền vào ví.
             </p>
           </div>
         </div>
@@ -295,7 +263,7 @@ export default function WalletPage() {
           <Card className="bg-slate-900/70 border-slate-800 p-5 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-sm text-gray-200">
-                Nạp tiền tự động vào ví  Auto duyệt 
+                Nạp tiền vào ví (Chuyển khoản thủ công) 
               </span>
               <ArrowUpRight className="w-4 h-4 text-emerald-400" />
             </div>
@@ -313,7 +281,7 @@ export default function WalletPage() {
               />
 
               <p className="text-[11px] text-gray-200">
-                Số tiền tối thiểu: 1.000 VND. Hệ thống sẽ tự động duyệt tiền trong 60s.
+                Số tiền tối thiểu: 1.000 VND. Vui lòng chuyển khoản đúng nội dung để được duyệt nhanh.
               </p>
             </div>
 
@@ -328,7 +296,7 @@ export default function WalletPage() {
                   Đang tạo link nạp tiền...
                 </span>
               ) : (
-                "Nạp tiền tự động"
+                "Tiến hành nạp tiền"
               )}
             </Button>
           </Card>

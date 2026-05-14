@@ -61,6 +61,7 @@ export default function AdminSidebar({
     { key: "wallets", label: "Ví người dùng", icon: Wallet },
     { key: "escrow", label: "Tiền giam (Escrow)", icon: ShieldCheck },
     { key: "withdraw", label: "Rút tiền", icon: Wallet },
+    { key: "deposits", label: "Duyệt nạp tiền", icon: Wallet },
 
     // ⭐ THÊM TAB KHIẾU NẠI
     { key: "complaints", label: "Khiếu nại", icon: AlertTriangle },
