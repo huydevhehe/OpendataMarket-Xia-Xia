@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";   // ⭐ THÊM
 import { useDatasetById } from "@/hooks/dataset/useDataset";
 import Background from "@/components/background";
@@ -16,7 +16,7 @@ import DatasetPreviewSection from "../components/DatasetPreviewSection";
 
 import ReviewModal from "@/components/review/ReviewModal";       // ⭐ THÊM
 
-export default function DatasetDetailPage() {
+function DatasetDetailContent() {
     const { id } = useParams();
     const searchParams = useSearchParams();                     // ⭐ THÊM
 
@@ -119,5 +119,13 @@ export default function DatasetDetailPage() {
                 orderId={orderIdAuto}
             />
         </div>
+    );
+}
+
+export default function DatasetDetailPage() {
+    return (
+        <Suspense fallback={<div className="text-center py-20 text-gray-400">Đang tải trang...</div>}>
+            <DatasetDetailContent />
+        </Suspense>
     );
 }
