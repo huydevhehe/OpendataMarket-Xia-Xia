@@ -8,8 +8,8 @@ const APP_TITLE = process.env.APP_TITLE || "OpenDataMarket Chat";
 const VT_API_KEY = process.env.VIRUSTOTAL_API_KEY as string | undefined;
 
 if (!API_KEY) {
-  throw new Error(
-    "Missing OPENROUTER_API_KEY. Thêm OPENROUTER_API_KEY vào fe/.env.local."
+  console.warn(
+    "[Warning] Missing OPENROUTER_API_KEY. Vui lòng thêm OPENROUTER_API_KEY vào fe/.env.local."
   );
 }
 /* ========================== */
@@ -38,31 +38,34 @@ const KNOWLEDGE = [
       "project name",
       "ten app",
       "opendatamarket",
+      "專案名稱",
+      "平台名稱",
+      "網站名稱",
     ],
     answer:
-      "Tên dự án là OpenDataMarket – sàn giao dịch dataset mở, kết nối người mua và người bán dữ liệu.",
+      "本專案為 OpenDataMarket（開放資料市集），為一聚焦於高品質數據交易與共享之現代化平台，安全連結資料買方與賣方。\n(Tên dự án là OpenDataMarket – sàn giao dịch dataset mở kết nối người mua và người bán dữ liệu.)",
   },
   {
-    keywords: ["dataset la gi", "dataset", "du lieu", "data la gi"],
+    keywords: ["dataset la gi", "dataset", "du lieu", "data la gi", "資料集", "什麼是資料集", "數據集"],
     answer:
-      "Dataset là tập dữ liệu được tổ chức (CSV, Excel, JSON, v.v.) dùng cho phân tích, báo cáo hoặc huấn luyện mô hình AI.",
+      "資料集 (Dataset) 是經過結構化整理的數據檔案集合（如 CSV、Excel、JSON 等），廣泛應用於商業智慧報表、學術研究或機器學習 AI 模型訓練。\n(Dataset là tập dữ liệu có cấu trúc dùng cho phân tích hoặc huấn luyện mô hình AI.)",
   },
   {
-    keywords: ["gia", "mua dataset", "thanh toan", "mua nhu the nao"],
+    keywords: ["gia", "mua dataset", "thanh toan", "mua nhu the nao", "價格", "購買資料", "如何付款", "付款方式", "儲值"],
     answer:
-      "Bạn có thể mua dataset bằng VNĐ hoặc chuyển khoản. Chọn dataset → thanh toán → tải về file dữ liệu ngay trong tài khoản.",
+      "平台全站採新臺幣 (NT$) 計價，支援台灣 Pay 掃碼付款及 ATM 跨行轉帳儲值至錢包。購買後資金由系統智慧代管 (Escrow) 3天，保障買賣雙方權益，確認後可隨時下載完整檔案。\n(Thanh toán bằng NT$ qua Taiwan Pay / ATM chuyển khoản ngân hàng, có cơ chế ký quỹ Escrow bảo vệ 3 ngày.)",
   },
   {
-    keywords: ["tai khoan", "dang nhap", "dang ky", "ho so"],
+    keywords: ["tai khoan", "dang nhap", "dang ky", "ho so", "帳號", "註冊", "登入", "個人檔案", "賣家認證"],
     answer:
-      "Tài khoản giúp bạn quản lý dataset đã mua/bán, lưu lịch sử giao dịch và cập nhật phiên bản dataset mới.",
+      "會員帳戶提供個人資料維護、已購資料集管理與錢包儲值功能。通過身分證/居留證與銀行帳號審核後，更可升級為認證賣家刊登資料集販售。\n(Tài khoản giúp quản lý dataset đã mua, ví tiền NT$, và đăng ký xác minh Seller để bán dữ liệu.)",
   },
 ];
 
 function scoreForKeyword(msgTokens: string[], key: string) {
   const keyTokens = normalizeVN(key)
     .split(" ")
-    .filter((w) => w.length >= 4);
+    .filter((w) => w.length >= 2);
   if (!keyTokens.length) return 0;
   const msg = msgTokens.join(" ");
   if (msg.includes(keyTokens.join(" "))) return 10;
@@ -84,50 +87,73 @@ function searchLocalAnswer(text: string) {
 }
 /* ==================================== */
 
-/* ========= TIME & WEATHER ========= */
-function getVNTime() {
-  return new Intl.DateTimeFormat("vi-VN", {
-    timeZone: "Asia/Ho_Chi_Minh",
+/* ========= TIME & WEATHER (TAIWAN) ========= */
+function getTWTime() {
+  return new Intl.DateTimeFormat("zh-TW", {
+    timeZone: "Asia/Taipei",
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
   }).format(new Date());
 }
+
 function getDayPeriod() {
   const hour = parseInt(
-    new Intl.DateTimeFormat("vi-VN", {
-      timeZone: "Asia/Ho_Chi_Minh",
+    new Intl.DateTimeFormat("zh-TW", {
+      timeZone: "Asia/Taipei",
       hour: "numeric",
       hour12: false,
     }).format(new Date()),
     10
   );
-  if (hour >= 5 && hour < 11) return "buổi sáng";
-  if (hour >= 11 && hour < 14) return "buổi trưa";
-  if (hour >= 14 && hour < 18) return "buổi chiều";
-  if (hour >= 18 && hour <= 23) return "buổi tối";
-  return "ban đêm";
+  if (hour >= 5 && hour < 11) return "早上";
+  if (hour >= 11 && hour < 14) return "中午";
+  if (hour >= 14 && hour < 18) return "下午";
+  if (hour >= 18 && hour <= 23) return "晚上";
+  return "深夜";
 }
 
 const CITY_ALIAS = new Map<string, string>([
-  ["hcm", "Ho Chi Minh"],
-  ["tphcm", "Ho Chi Minh"],
-  ["sai gon", "Ho Chi Minh"],
-  ["ho chi minh", "Ho Chi Minh"],
-  ["ha noi", "Ha Noi"],
-  ["hn", "Ha Noi"],
-  ["hanoi", "Ha Noi"],
-  ["da nang", "Da Nang"],
-  ["danang", "Da Nang"],
-  ["can tho", "Can Tho"],
-  ["nha trang", "Nha Trang"],
-  ["da lat", "Da Lat"],
-  ["hai phong", "Hai Phong"],
-  ["vung tau", "Vung Tau"],
-  ["quy nhon", "Quy Nhon"],
-  ["hue", "Hue"],
+  ["taipei", "Taipei"],
+  ["tai pei", "Taipei"],
+  ["dai bac", "Taipei"],
+  ["tp dai bac", "Taipei"],
+  ["new taipei", "New Taipei"],
+  ["tan bac", "New Taipei"],
+  ["taichung", "Taichung"],
+  ["dai trung", "Taichung"],
+  ["kaohsiung", "Kaohsiung"],
+  ["cao hung", "Kaohsiung"],
+  ["tainan", "Tainan"],
+  ["dai nam", "Tainan"],
+  ["taoyuan", "Taoyuan"],
+  ["dao vien", "Taoyuan"],
+  ["hsinchu", "Hsinchu"],
+  ["tan truc", "Hsinchu"],
+  ["keelung", "Keelung"],
+  ["co long", "Keelung"],
+  ["hualien", "Hualien"],
+  ["hoa lien", "Hualien"],
+  ["chiayi", "Chiayi"],
+  ["gia nghia", "Chiayi"],
+  ["yilan", "Yilan"],
+  ["nghi lan", "Yilan"],
 ]);
+
 function extractCityFromNL(text: string) {
+  // Kiểm tra tên tiếng Trung trực tiếp
+  if (text.includes("台北") || text.includes("臺北")) return "Taipei";
+  if (text.includes("新北")) return "New Taipei";
+  if (text.includes("台中") || text.includes("臺中")) return "Taichung";
+  if (text.includes("高雄")) return "Kaohsiung";
+  if (text.includes("台南") || text.includes("臺南")) return "Tainan";
+  if (text.includes("桃園")) return "Taoyuan";
+  if (text.includes("新竹")) return "Hsinchu";
+  if (text.includes("基隆")) return "Keelung";
+  if (text.includes("花蓮")) return "Hualien";
+  if (text.includes("嘉義")) return "Chiayi";
+  if (text.includes("宜蘭")) return "Yilan";
+
   const norm = normalizeVN(text);
   for (const [k, v] of CITY_ALIAS.entries())
     if (norm.includes(k)) return v;
@@ -137,33 +163,34 @@ function extractCityFromNL(text: string) {
   if (m && m[1]) return m[1].trim();
   return null;
 }
+
 async function getWeather(cityText: string) {
   try {
     const cityQuery =
-      extractCityFromNL(cityText) || cityText || "Ho Chi Minh";
+      extractCityFromNL(cityText) || "Taipei";
     const alias =
       CITY_ALIAS.get(normalizeVN(cityQuery)) || cityQuery;
 
     const geoRes = await fetch(
       `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
         alias
-      )}&count=1&language=vi`,
+      )}&count=1&language=zh`,
       { cache: "no-store" }
     );
     const geo = (await geoRes.json())?.results?.[0];
-    if (!geo) return "Không tìm thấy địa điểm 😢";
+    if (!geo) return "查無此台灣城市氣象資訊 😢 (Không tìm thấy địa điểm)";
 
     const wRes = await fetch(
       `https://api.open-meteo.com/v1/forecast?latitude=${geo.latitude}&longitude=${geo.longitude}` +
-        `&current=temperature_2m,precipitation_probability&timezone=Asia%2FHo_Chi_Minh`,
+        `&current=temperature_2m,precipitation_probability&timezone=Asia%2FTaipei`,
       { cache: "no-store" }
     );
     const data = await wRes.json();
     const temp = data?.current?.temperature_2m;
     const rain = data?.current?.precipitation_probability;
-    return `🌤 Hiện tại ở ${geo.name}: ${temp}°C, mưa: ${rain}%`;
+    return `🌤 目前台灣【${geo.name}】氣溫為 ${temp}°C，降雨機率：${rain}%。`;
   } catch {
-    return "Mình chưa lấy được thời tiết 🙏 để lát thử lại nha.";
+    return "目前暫時無法取得氣象資料 🙏 請稍後再試。";
   }
 }
 /* ==================================== */
@@ -398,6 +425,9 @@ function analyzeFileMeta(meta?: FileMeta) {
 
 /* ========= LLM ========= */
 async function callLLM(history: any[], message: string) {
+  if (!API_KEY) {
+    return "Hệ thống AI đang tạm thời chưa cấu hình OPENROUTER_API_KEY. Vui lòng liên hệ quản trị viên.";
+  }
   console.log("--- Calling OpenRouter ---");
   console.log("Model:", "openai/gpt-oss-120b:free");
 
@@ -418,7 +448,12 @@ async function callLLM(history: any[], message: string) {
           {
             role: "system",
             content:
-              "Bạn là trợ lý thân thiện của sàn OpenDataMarket. CHỈ trả lời các câu hỏi liên quan tới: dataset, dữ liệu, tài khoản người mua/người bán, đơn hàng, thanh toán, bảo mật link/file trong phạm vi sàn. Nếu câu hỏi ngoài lề (đời sống, game, phim, chuyện cá nhân...), hãy trả lời ngắn gọn rằng: 'Rất tiếc, trợ lý này chỉ hỗ trợ câu hỏi liên quan tới sàn OpenDataMarket.'",
+              "您是 OpenDataMarket 資料交易平台的智慧客服助理。\n" +
+              "服務原則：\n" +
+              "1. 預設使用【繁體中文】（台灣慣用語，例如：您好、資料集、購物車、儲值、新臺幣 NT$、台灣 Pay、臺灣銀行、身分證/居留證）進行專業友善的回覆。\n" +
+              "2. 若使用者使用越南語 (Tiếng Việt) 提問，請以親切清楚的越南語回覆，並對齊台灣營運規範（以 NT$ 計價、台灣 Pay / 台灣銀行轉帳、3天代管 Escrow 機制）。\n" +
+              "3. 僅回答與本平台相關之問題（資料集內容、買賣流程、帳號安全、訂單、台灣 Pay / ATM 轉帳、檔案安全與防毒分析）。若問及非相關話題，請禮貌婉拒並引導回平台功能。\n" +
+              "4. 平台計價單位為新臺幣 (NT$)，不使用越南盾 (VND)。",
           },
           ...history,
           { role: "user", content: message },
@@ -439,7 +474,7 @@ async function callLLM(history: any[], message: string) {
 
   return (
     data?.choices?.[0]?.message?.content?.trim() ||
-    "Mình chưa hiểu ý bạn 😅 bạn nói lại giúp mình nha."
+    "抱歉，我目前無法理解您的需求 😅 請換個方式再詢問一次。（Mình chưa hiểu ý bạn, bạn hỏi lại giúp mình nha.）"
   );
 }
 /* ======================= */
@@ -475,18 +510,42 @@ const ON_TOPIC_KEYWORDS = [
   "virus",
   "scam",
   "lua dao",
+  "資料集",
+  "數據集",
+  "資料",
+  "買家",
+  "賣家",
+  "身分證",
+  "居留證",
+  "轉帳",
+  "儲值",
+  "台灣pay",
+  "新台幣",
+  "訂單",
+  "安全",
+  "天氣",
+  "時間",
+  "幾點",
+  "氣象",
 ];
 
-function isOnTopic(norm: string) {
+function isOnTopic(msg: string, norm: string) {
   if (
     norm.includes("may gio") ||
     norm.includes("gio hien tai") ||
     norm.includes("gio la bao nhieu") ||
-    norm.includes("thoi tiet")
+    norm.includes("thoi tiet") ||
+    msg.includes("時間") ||
+    msg.includes("幾點") ||
+    msg.includes("現在幾點") ||
+    msg.includes("天氣") ||
+    msg.includes("氣象")
   ) {
     return true;
   }
-  for (const k of ON_TOPIC_KEYWORDS) if (norm.includes(k)) return true;
+  for (const k of ON_TOPIC_KEYWORDS) {
+    if (msg.includes(k) || norm.includes(k)) return true;
+  }
   return false;
 }
 /* ==================================== */
@@ -503,6 +562,8 @@ export async function POST(req: Request) {
 
     const msg = String(message || "").trim();
     const low = normalizeVN(msg);
+    const isVN = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(msg) ||
+      low.includes("la gi") || low.includes("bao nhieu") || low.includes("nhu the nao");
 
     // 1) Nếu FE gửi kèm fileMeta → chỉ phân tích đuôi file, không gọi LLM
     if (fileMeta) {
@@ -526,9 +587,11 @@ export async function POST(req: Request) {
       NextResponse.json({ reply, securityNote });
 
     // 3) Chào
-    if (["hi", "hello", "chao", "xin chao"].includes(low)) {
+    if (["hi", "hello", "chao", "xin chao"].includes(low) || ["你好", "您好", "嗨", "哈囉"].includes(msg)) {
       return makeResponse(
-        "Chào bạn 👋 Mình là trợ lý của sàn OpenDataMarket. Bạn muốn hỏi về dataset, tài khoản hay thanh toán?"
+        isVN
+          ? "Chào bạn 👋 Mình là trợ lý của sàn OpenDataMarket (Đài Loan). Bạn muốn hỏi về dataset, tài khoản hay thanh toán Taiwan Pay / ATM?"
+          : "您好 👋 我是 OpenDataMarket 智慧資料平台助理。請問今天想了解資料集、會員帳號還是台灣 Pay / ATM 轉帳付款呢？"
       );
     }
 
@@ -537,23 +600,29 @@ export async function POST(req: Request) {
       low.includes("may gio") ||
       low.includes("gio la bao nhieu") ||
       low.includes("gio la may") ||
-      low.includes("gio hien tai")
+      low.includes("gio hien tai") ||
+      msg.includes("幾點") ||
+      msg.includes("現在幾點") ||
+      msg.includes("時間")
     ) {
       return makeResponse(
-        `⏰ Bây giờ ở Việt Nam là ${getVNTime()} (${getDayPeriod()}).`
+        isVN
+          ? `⏰ Hiện tại giờ Đài Loan (Asia/Taipei) là ${getTWTime()} (${getDayPeriod()}).`
+          : `⏰ 目前台灣標準時間 (Asia/Taipei) 為 ${getTWTime()} (${getDayPeriod()})。`
       );
     }
 
     // 5) Thời tiết
-    if (low.includes("thoi tiet") || low.includes("mua ngoai troi")) {
+    if (low.includes("thoi tiet") || low.includes("mua ngoai troi") || msg.includes("天氣") || msg.includes("氣象")) {
       const reply = await getWeather(msg);
       return makeResponse(reply);
     }
 
     // 6) Nếu câu hỏi ngoài phạm vi sàn → từ chối
-    if (!isOnTopic(low)) {
-      const reply =
-        "Rất tiếc, trợ lý này **chỉ hỗ trợ các câu hỏi liên quan tới sàn OpenDataMarket** (dataset, tài khoản, đơn hàng, thanh toán, bảo mật link/file...). Bạn vui lòng đặt câu hỏi liên quan tới sàn giúp mình nhé.";
+    if (!isOnTopic(msg, low)) {
+      const reply = isVN
+        ? "Rất tiếc, trợ lý này **chỉ hỗ trợ các câu hỏi liên quan tới sàn OpenDataMarket** (dataset, tài khoản, đơn hàng, thanh toán Taiwan Pay/ATM, bảo mật link/file...). Bạn vui lòng đặt câu hỏi liên quan tới sàn giúp mình nhé."
+        : "非常抱歉，本智慧助理**僅支援與 OpenDataMarket 平台相關之諮詢**（資料集、買賣帳號、訂單、台灣 Pay / ATM 轉帳、檔案與連結安全性等）。歡迎詢問平台相關問題！";
       return makeResponse(reply);
     }
 

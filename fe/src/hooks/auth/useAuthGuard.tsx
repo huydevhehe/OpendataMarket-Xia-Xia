@@ -12,7 +12,7 @@ interface DecodedToken {
     exp: number;
 }
 
-export function useAuthGuard() {
+export function useAuthGuard(allowedRoles: string[] = ["admin"]) {
     const router = useRouter();
 
     useEffect(() => {
@@ -24,7 +24,7 @@ export function useAuthGuard() {
         // ❌ Không có token → redirect login
         if (!token) {
             router.replace("/login");
-            alert("Bạn đéo có quyền vào đây !!!");
+            alert("Bạn cần đăng nhập để truy cập trang này!");
             return;
         }
 
@@ -39,9 +39,9 @@ export function useAuthGuard() {
                 return;
             }
 
-            // ⚠️ Nếu role KHÔNG phải admin → redirect
-            if (decoded.role !== "admin") {
-                alert("Truy cập bị từ chối! Chỉ admin mới được phép vào.");
+            // ⚠️ Nếu role KHÔNG nằm trong allowedRoles → redirect
+            if (!allowedRoles.includes(decoded.role)) {
+                alert("Truy cập bị từ chối! Bạn không có quyền truy cập trang này.");
                 router.replace("/login");
                 return;
             }

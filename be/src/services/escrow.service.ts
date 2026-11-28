@@ -322,3 +322,41 @@ export async function adminExtendEscrow(
     },
   });
 }
+
+/**
+ * Tự động quét và giải ngân các Escrow đã hết hạn giam (release_at <= now())
+ * và đang ở trạng thái HOLDING.
+ */
+export async function autoReleaseExpiredEscrows() {
+  try {
+    const now = new Date();
+    const expiredEscrows = await prisma.escrow.findMany({
+      where: {
+        status: "HOLDING",
+        release_at: { lte: now },
+      },
+    });
+
+    if (expiredEscrows.length === 0) return 0;
+
+    console.log(`[AutoEscrow] Tìm thấy ${expiredEscrows.length} escrow đến hạn giải ngân...`);
+
+    let count = 0;
+    for (const escrow of expiredEscrows) {
+      try {
+        await adminReleaseEscrow(escrow.escrow_id, "Hệ thống tự động giải ngân sau khi hết thời gian giam giữ (3 ngày)");
+        count++;
+      } catch (err) {
+        console.error(`[AutoEscrow] Lỗi giải ngân tự động cho escrow ${escrow.escrow_id}:`, err);
+      }
+    }
+
+    if (count > 0) {
+      console.log(`[AutoEscrow] Đã tự động giải ngân thành công ${count} escrow.`);
+    }
+    return count;
+  } catch (error) {
+    console.error("[AutoEscrow] Lỗi quét giải ngân tự động:", error);
+    return 0;
+  }
+}

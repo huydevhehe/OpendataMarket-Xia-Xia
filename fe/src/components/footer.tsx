@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
+import { useLanguage } from "@/context/LanguageContext";
 
 // hiệu ứng fade up đơn giản
 const fadeUp = {
@@ -17,20 +18,34 @@ const fadeUp = {
 };
 
 export function Footer() {
-  const productLinks = [
-    { label: "Mô hình AI", href: "#models" },
-    { label: "Playground", href: "#playground" },
-    { label: "API Service", href: "#api" },
-    { label: "Enterprise", href: "#enterprise" },
-    { label: "Training Hub", href: "#training" },
+  const { language } = useLanguage();
+
+  const productLinks = language === "zh-TW" ? [
+    { label: "熱門資料集", href: "#models" },
+    { label: "AI 智慧搜尋", href: "#models" },
+    { label: "市集全覽", href: "/marketplace" },
+    { label: "申請賣家資格", href: "/seller/register" },
+    { label: "錢包與儲值", href: "/wallet" },
+  ] : [
+    { label: "Bộ dữ liệu AI", href: "#models" },
+    { label: "Tìm kiếm bằng AI", href: "#models" },
+    { label: "Sàn giao dịch", href: "/marketplace" },
+    { label: "Đăng ký Seller", href: "/seller/register" },
+    { label: "Ví & Nạp tiền", href: "/wallet" },
   ];
 
-  const supportLinks = [
+  const supportLinks = language === "zh-TW" ? [
+    { label: "平台指南", href: "#docs" },
+    { label: "代管機制說明", href: "#escrow" },
+    { label: "台灣 Pay 轉帳教學", href: "#taiwanpay" },
+    { label: "聯絡我們", href: "/contact" },
+    { label: "關於平台", href: "/about" },
+  ] : [
     { label: "Tài liệu", href: "#docs" },
-    { label: "Hướng dẫn", href: "#guides" },
-    { label: "Community", href: "#community" },
-    { label: "Liên hệ", href: "#contact" },
-    { label: "Bug Report", href: "#bug-report" },
+    { label: "Cơ chế Escrow", href: "#escrow" },
+    { label: "Hướng dẫn Taiwan Pay", href: "#taiwanpay" },
+    { label: "Liên hệ", href: "/contact" },
+    { label: "Về chúng tôi", href: "/about" },
   ];
 
   const socialLinks = [
@@ -59,11 +74,11 @@ export function Footer() {
         body: JSON.stringify({ email }), 
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data?.message || "Đăng ký thất bại");
-      setMsg({ type: "ok", text: "Đã gửi! Vui lòng kiểm tra hộp thư." });
+      if (!res.ok) throw new Error(data?.message || (language === "zh-TW" ? "訂閱失敗" : "Đăng ký thất bại"));
+      setMsg({ type: "ok", text: language === "zh-TW" ? "感謝訂閱！請留意您的電子信箱。" : "Đã gửi! Vui lòng kiểm tra hộp thư." });
       setEmail("");
     } catch (err: any) {
-      setMsg({ type: "err", text: err?.message || "Có lỗi, thử lại sau." });
+      setMsg({ type: "err", text: err?.message || (language === "zh-TW" ? "發生錯誤，請稍後重試。" : "Có lỗi, thử lại sau.") });
     } finally {
       setLoading(false);
     }
@@ -97,8 +112,9 @@ export function Footer() {
             </div>
 
             <p className="text-gray-400 text-sm leading-relaxed mb-4">
-              Nền tảng giao dịch datasets hàng đầu Việt Nam, kết nối các nhà
-              phát triển & người dùng.
+              {language === "zh-TW"
+                ? "台灣高品質開放資料集市集平台，安全連結數據買方與認證賣方，支援新臺幣 NT$ 與台灣 Pay。"
+                : "Nền tảng giao dịch datasets hàng đầu Đài Loan, kết nối các nhà phát triển & người dùng dữ liệu."}
             </p>
 
             <div className="flex space-x-3">
@@ -117,7 +133,9 @@ export function Footer() {
 
           {/* Product */}
           <motion.div variants={fadeUp} custom={0.1}>
-            <h4 className="font-semibold text-white mb-4">Sản phẩm</h4>
+            <h4 className="font-semibold text-white mb-4">
+              {language === "zh-TW" ? "平台產品" : "Sản phẩm"}
+            </h4>
             <ul className="space-y-2">
               {productLinks.map((l, i) => (
                 <li key={i}>
@@ -134,7 +152,9 @@ export function Footer() {
 
           {/* Support */}
           <motion.div variants={fadeUp} custom={0.2}>
-            <h4 className="font-semibold text-white mb-4">Hỗ trợ</h4>
+            <h4 className="font-semibold text-white mb-4">
+              {language === "zh-TW" ? "支援與指南" : "Hỗ trợ"}
+            </h4>
             <ul className="space-y-2">
               {supportLinks.map((l, i) => (
                 <li key={i}>
@@ -151,9 +171,11 @@ export function Footer() {
 
           {/* Subscribe */}
           <motion.div variants={fadeUp} custom={0.3}>
-            <h4 className="font-semibold text-white mb-4">Nhận thông báo</h4>
+            <h4 className="font-semibold text-white mb-4">
+              {language === "zh-TW" ? "訂閱新資料集" : "Nhận thông báo"}
+            </h4>
             <p className="text-gray-400 text-sm mb-3">
-              Cập nhật dataset mới nhất
+              {language === "zh-TW" ? "第一時間掌握最新上架之高價值資料" : "Cập nhật dataset mới nhất"}
             </p>
 
             <form onSubmit={handleNewsletterSubmit} className="space-y-2">
@@ -171,7 +193,9 @@ export function Footer() {
                 className="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:shadow-lg hover:shadow-purple-500/40 transition disabled:opacity-60"
               >
                 <Send className="mr-2 h-4 w-4" />
-                {loading ? "Đang gửi..." : "Đăng ký"}
+                {loading
+                  ? (language === "zh-TW" ? "發送中..." : "Đang gửi...")
+                  : (language === "zh-TW" ? "立即訂閱" : "Đăng ký")}
               </Button>
 
               {msg && (
@@ -195,19 +219,23 @@ export function Footer() {
           viewport={{ once: false, amount: 0.3 }}
           transition={{ duration: 0.6, delay: 0.1 }}
         >
-          <span>© 2025 OpenDataMarket. All rights reserved.</span>
+          <span>© 2025 OpenDataMarket (Taiwan). All rights reserved.</span>
           <div className="flex space-x-6 mt-3 md:mt-0">
             <a className="hover:text-purple-400 transition" href="#terms">
-              Điều khoản
+              {language === "zh-TW" ? "服務條款" : "Điều khoản"}
             </a>
             <a className="hover:text-purple-400 transition" href="#privacy">
-              Bảo mật
+              {language === "zh-TW" ? "隱私政策" : "Bảo mật"}
             </a>
             <a className="hover:text-purple-400 transition" href="#cookies">
               Cookies
             </a>
           </div>
         </motion.div>
+      </div>
+    </motion.footer>
+  );
+}
       </div>
     </motion.footer>
   );

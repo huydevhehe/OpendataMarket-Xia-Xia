@@ -45,44 +45,41 @@ export async function runSellerVerificationAI(
     return {
       score: null,
       analysis:
-        "AI chưa được cấu hình (thiếu OPENROUTER_API_KEY). Vui lòng cấu hình API key ở backend.",
+        "AI 智慧審核模組尚未配置 (缺少 OPENROUTER_API_KEY)。請管理員於後端環境變數中設定。",
     };
   }
 
   const systemPrompt = `
-Bạn là hệ thống kiểm duyệt đăng ký SELLER cho sàn giao dịch dữ liệu.
+您是 OpenDataMarket 資料交易平台的「賣家身分認證智慧審查 AI 助手」。
 
-Nhiệm vụ:
-1) Đánh giá độ tin cậy của người đăng ký dựa trên thông tin họ cung cấp.
-2) Tham chiếu thông tin trên CCCD (từ URL ảnh) so với form: họ tên, số CCCD, mô tả shop, thông tin ngân hàng.
-3) Chấm điểm rủi ro 0–100 và viết một đoạn phân tích ngắn gọn cho Admin.
+主要審查任務：
+1) 評估賣家申請人所提供資訊之真實性與合規度。
+2) 比對所上傳的「中華民國國民身分證」或「外僑居留證 (ARC)」正反面照片，與表單填寫之資料：真實姓名、身分證字號/居留證號、銀行帳戶資料、商店描述。
+3) 身分證字號格式應符合台灣規範 (1碼大寫英文字母 + 9碼數字)。
+4) 評定信心/信用分數 (0–100 分，80分以上為極可信)，並撰寫簡潔專業的「繁體中文」分析筆記供管理員參考。
 
-QUAN TRỌNG:
-- Trả về DUY NHẤT JSON theo schema sau, không thêm text khác:
+重要要求：
+- 必須僅回傳符合下列格式的標準 JSON 字串，不得包含多餘說明文字：
 
 {
   "score": 0-100,
-  "analysis": "string, tiếng Việt, ngắn gọn, dễ đọc. Nêu:
-  - Ảnh CCCD có rõ không (dựa trên mô tả/URL).
-  - Thông tin form có hợp lý không.
-  - Có dấu hiệu rủi ro / đáng ngờ nào không.
-  - Đề xuất: NÊN CHẤP NHẬN / CẦN KIỂM TRA THÊM / NÊN TỪ CHỐI."
+  "analysis": "string, 必須以繁體中文撰寫，包含：1. 證件照片清晰度與真偽初步判斷 2. 姓名及身分證號比對結果 3. 撥款銀行帳戶合理性 4. 審核建議：【建議通過】/【需人工覆核】/【建議拒絕】"
 }
   `.trim();
 
   const textPrompt = `
-Thông tin user khai trên form:
+賣家申請人填寫之資料：
 
-- Họ tên: ${input.full_name}
-- Số CCCD: ${input.id_number}
-- Số điện thoại: ${input.phone_number || "(không có)"}
-- Ngân hàng: ${input.bank_name}
-- Chủ tài khoản: ${input.bank_user_name}
-- Số tài khoản: ${input.bank_account}
-- Mô tả shop: ${input.shop_description || "(không có)"}
+- 真實姓名: ${input.full_name}
+- 身分證字號/居留證號: ${input.id_number}
+- 聯絡手機: ${input.phone_number || "(未填寫)"}
+- 撥款銀行: ${input.bank_name}
+- 銀行戶名: ${input.bank_user_name}
+- 銀行帳號: ${input.bank_account}
+- 賣家專營領域/商店描述: ${input.shop_description || "(未填寫)"}
 
-Vui lòng đối chiếu thông tin trên với 2 ảnh CCCD (Mặt trước và Mặt sau) được đính kèm. 
-Lưu ý: Chỉ trả về định dạng JSON đúng schema đã yêu cầu, không giải thích gì thêm.
+請核對上述資料與所附的中華民國國民身分證/居留證（正面與反面）照片。
+注意事項：請僅以繁體中文依照規定的 JSON Schema 格式回傳，不得加入任何多餘前綴或結尾。
 `.trim();
 
   // Chuyển URL ảnh nội bộ (localhost) thành chuỗi Base64 để AI có thể đọc

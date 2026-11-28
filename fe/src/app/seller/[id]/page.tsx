@@ -8,15 +8,17 @@ import { useState } from "react";
 import SellerEscrowPage from "@/features/seller/escrow.seller";
 import SellerWithdrawPage from "@/features/seller/withdraw.seller";
 
-// 🧩 Import các tab component (bố thêm dần sau)
+// 🧩 Import các tab component
 import SellerDatasetPage from "@/features/seller/myDatasets.seller";
 import SellerOrderPage from "@/features/seller/orders.seller";
+import SellerReviewPage from "@/features/seller/reviews.seller";
+import SellerStatsPage from "@/features/seller/statistics.seller";
 
 // ⭐ NEW: import trang khiếu nại
 import SellerComplaintPage from "@/features/seller/complaints.seller";
 
 export default function SellerDashboardPage() {
-    // useAuthGuard(); // chặn chưa đăng nhập
+    useAuthGuard(["seller", "admin"]); // chặn chưa đăng nhập hoặc không đúng role
     const [tab, setTab] = useState("datasets");
 
     const SIDEBAR_WIDTH_CLASS = "w-64";
@@ -41,8 +43,8 @@ export default function SellerDashboardPage() {
                         {/* ⭐ NEW: tab khiếu nại */}
                         {tab === "complaints" && <SellerComplaintPage />}
 
-                        {/* {tab === "reviews" && <SellerReviewPage />} */}
-                        {/* {tab === "statistics" && <SellerStatsPage />} */}
+                        {tab === "reviews" && <SellerReviewPage />}
+                        {tab === "statistics" && <SellerStatsPage />}
 
                         {tab === "escrow" && <SellerEscrowPage />}
                         {tab === "withdraw" && <SellerWithdrawPage />}

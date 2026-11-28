@@ -9,6 +9,7 @@ import { Dataset, Category } from "@/types/index";
 import { useActiveDatasets } from "@/hooks/dataset/useDataset";
 import { useCategories } from "@/hooks/category/useCategory";
 import { motion } from "framer-motion";
+import { useLanguage } from "@/context/LanguageContext";
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:3001";
@@ -27,6 +28,7 @@ const useDatasetsWithFilter = (categoryId: string | null) => {
 };
 
 export function FeaturedDatasets() {
+  const { language } = useLanguage();
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const { data: categories = [], isLoading: categoriesLoading } =
     useCategories();
@@ -72,7 +74,9 @@ export function FeaturedDatasets() {
     } catch (error) {
       console.error("AI search error:", error);
       setAiReply(
-        "Có lỗi khi hỏi AI gợi ý dataset. Bạn thử lại sau giúp mình nhé."
+        language === "zh-TW"
+          ? "AI 搜尋推薦功能暫時忙碌中，請稍候重試。"
+          : "Có lỗi khi hỏi AI gợi ý dataset. Bạn thử lại sau giúp mình nhé."
       );
       setAiDatasets(null);
     } finally {
@@ -99,13 +103,15 @@ export function FeaturedDatasets() {
           transition={{ duration: 0.8 }}
         >
           <h2 className="font-bold text-4xl sm:text-5xl mb-6 text-white">
-            Dataset{" "}
+            {language === "zh-TW" ? "熱門精選 " : "Dataset "}
             <span className="bg-gradient-to-r from-purple-400 to-pink-500 bg-clip-text text-transparent drop-shadow-[0_0_14px_rgba(168,85,247,0.45)]">
-              Nổi bật
+              {language === "zh-TW" ? "開放資料集" : "Nổi bật"}
             </span>
           </h2>
           <p className="text-xl text-gray-300/90 max-w-2xl mx-auto mb-6">
-            Khám phá các bộ dữ liệu được đánh giá cao nhất từ cộng đồng
+            {language === "zh-TW"
+              ? "探索社群評估最高品質、涵蓋各領域之開放資料集"
+              : "Khám phá các bộ dữ liệu được đánh giá cao nhất từ cộng đồng"}
           </p>
 
           {/* Ô tìm kiếm có AI hỗ trợ */}
@@ -117,14 +123,20 @@ export function FeaturedDatasets() {
               value={aiQuery}
               onChange={(e) => setAiQuery(e.target.value)}
               className="flex-1 px-4 py-2.5 rounded-full bg-slate-900/70 border border-purple-500/40 text-sm sm:text-base text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500/70 focus:border-purple-400 shadow-[0_0_14px_rgba(168,85,247,0.35)]"
-              placeholder="Mô tả dataset bạn cần (vd: AI nhận diện trái cây từ ảnh...)"
+              placeholder={
+                language === "zh-TW"
+                  ? "描述您需要的資料集 (例如：台灣水果辨識、500元以下醫療資料...)"
+                  : "Mô tả dataset bạn cần (vd: AI nhận diện trái cây từ ảnh, dưới 500 NT$...)"
+              }
             />
             <Button
               type="submit"
               disabled={aiLoading}
               className="inline-flex items-center justify-center px-5 py-2.5 rounded-full text-sm sm:text-base font-semibold bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-lg shadow-purple-500/40 hover:scale-105 hover:shadow-purple-400/60 active:scale-95 transition-transform disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              {aiLoading ? "AI Đang Tìm" : "Tìm Kiếm Bằng AI"}
+              {aiLoading
+                ? (language === "zh-TW" ? "AI 搜尋中..." : "AI Đang Tìm")
+                : (language === "zh-TW" ? "AI 智慧搜尋" : "Tìm Kiếm Bằng AI")}
             </Button>
           </form>
 
@@ -163,7 +175,7 @@ export function FeaturedDatasets() {
                     : "border border-purple-500/30 text-purple-300 hover:bg-purple-500/10 hover:text-white hover:scale-105 cursor-pointer"
                 }`}
               >
-                🔥 Tất cả
+                🔥 {language === "zh-TW" ? "全部類別" : "Tất cả"}
               </Button>
 
               {categories.map((cat: Category) => (

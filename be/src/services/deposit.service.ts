@@ -3,8 +3,8 @@ import { PrismaClient, WalletTxType, WalletTxStatus } from "@prisma/client";
 const prisma = new PrismaClient();
 
 export const createDepositRequest = async (userId: string, amount: number) => {
-  if (amount < 1000) {
-    throw new Error("Số tiền nạp tối thiểu là 1,000 VND");
+  if (amount < 100) {
+    throw new Error("單筆儲值最低金額為 NT$ 100 元 (Số tiền nạp tối thiểu là NT$ 100)");
   }
 
   // Đảm bảo user có ví

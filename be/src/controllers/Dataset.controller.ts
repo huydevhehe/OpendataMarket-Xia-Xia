@@ -215,55 +215,73 @@ export const downloadFile = async (req: AuthRequest, res: Response) => {
     let token = req.query.token;
 
     if (Array.isArray(token)) token = token[0];
-    const tokenStr = token as string | undefined;
+    let tokenStr = token as string | undefined;
 
-    console.log("🧩 Incoming token:", tokenStr || "❌ no token");
+    // Lấy token từ header hoặc cookie nếu query không có
+    if (!tokenStr && req.headers.authorization?.startsWith("Bearer ")) {
+      tokenStr = req.headers.authorization.split(" ")[1];
+    }
+    if (!tokenStr && req.cookies?.accessToken) {
+      tokenStr = req.cookies.accessToken;
+    }
 
     const dataset = await datasetService.getById(id);
     if (!dataset) {
-      console.log("❌ Dataset not found");
-      return res.status(404).json({ message: "Dataset not found" });
+      return res.status(404).json({ message: "Dataset không tồn tại" });
     }
 
-    console.log("📁 Dataset active:", dataset.is_active);
+    if (!dataset.file_url) {
+      return res.status(404).json({ message: "Dataset chưa có file đính kèm" });
+    }
 
     const filePath = path.join(__dirname, "../../public", dataset.file_url);
     if (!fs.existsSync(filePath)) {
-      return res.status(404).json({ message: "File not found on server" });
+      return res.status(404).json({ message: "File không tồn tại trên server" });
     }
 
-    // ✅ Public dataset cho phép tải
-    if (dataset.is_active && (!token || token === "")) {
-      console.log("✅ Public dataset download without login");
+    // 1. Kiểm tra nếu là dataset miễn phí (0 VND và 0 ETH)
+    const isFree = (!dataset.price_vnd || dataset.price_vnd === 0) && (!dataset.price_eth || dataset.price_eth === 0);
+    if (isFree && dataset.is_active) {
       return res.download(filePath, path.basename(filePath));
     }
 
+    // 2. Với dataset có phí: Bắt buộc phải đăng nhập có token
+    if (!tokenStr) {
+      return res.status(401).json({ error: "Bạn cần đăng nhập để tải dataset có phí này" });
+    }
 
     let user: any = null;
-    if (tokenStr) {
-      try {
-        user = jwt.verify(tokenStr, process.env.JWT_SECRET || "mysecretkey");
-        console.log("✅ JWT decoded:", user);
-      } catch (err) {
-        console.error("❌ JWT verify error:", err);
-        return res.status(401).json({ error: "Token không hợp lệ hoặc hết hạn" });
-      }
+    try {
+      user = jwt.verify(tokenStr, process.env.JWT_SECRET || "mysecretkey");
+    } catch (err) {
+      return res.status(401).json({ error: "Token không hợp lệ hoặc đã hết hạn" });
     }
 
-    if (!user) {
-      console.warn("🚫 Không có user sau verify → Trả lỗi Thiếu token");
-      return res.status(401).json({ error: "Thiếu token" });
+    // 3. Phân quyền tải file:
+    // - Admin: được phép tải mọi dataset
+    // - Seller sở hữu: được phép tải dataset của chính mình
+    if (user.role === "admin" || dataset.seller_id === user.user_id) {
+      return res.download(filePath, path.basename(filePath));
     }
 
-    const isAdmin = user.role === "admin";
-    const isSeller = dataset.seller_id === user.user_id;
-    console.log("👤 Role check:", { isAdmin, isSeller, user_id: user.user_id });
+    // - Buyer: BẮT BUỘC phải có đơn hàng đã hoàn thành (completed) cho dataset này
+    const purchasedOrder = await prisma.order.findFirst({
+      where: {
+        buyer_id: user.user_id,
+        dataset_id: id,
+        status: "completed",
+      },
+    });
 
-    // ✅ Cho phép tải luôn nếu hợp lệ
-    console.log("✅ Authorized download by", user.role);
-    return res.download(filePath, path.basename(filePath));
+    if (purchasedOrder) {
+      return res.download(filePath, path.basename(filePath));
+    }
+
+    return res.status(403).json({
+      error: "Bạn chưa mua dataset này hoặc đơn hàng chưa hoàn tất thanh toán",
+    });
   } catch (error: any) {
-    console.error("🔥 Server error:", error);
+    console.error("🔥 Server error download:", error);
     return res.status(500).json({ message: "Server error", error: error.message });
   }
 };

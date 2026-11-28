@@ -73,7 +73,7 @@ export const create = async (data: any, buyerId: string) => {
     });
 
     if (!dataset || dataset.price_vnd == null) {
-      throw new Error("Dataset không tồn tại hoặc chưa có giá VND");
+      throw new Error("資料集不存在或尚未設定價格 (Dataset không tồn tại hoặc chưa có giá NT$)");
     }
 
     const amount = Math.round(dataset.price_vnd);

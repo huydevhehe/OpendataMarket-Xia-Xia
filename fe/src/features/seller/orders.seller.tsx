@@ -128,7 +128,7 @@ export default function SellerOrdersPage() {
                             👤 Người mua:{" "}
                             <strong>{order.buyer?.full_name || "Ẩn danh"}</strong>
                         </p>
-                        <p>💰 Tổng tiền: {order.total_amount.toLocaleString()} VND</p>
+                        <p>💰 總金額 / Tổng tiền: NT$ {order.total_amount.toLocaleString()} 元</p>
                         <p>📅 Ngày đặt: {new Date(order.created_at).toLocaleString()}</p>
                         <p>🏦 Phương thức thanh toán: {order.payment_method}</p>
                         <p>🔗 Mã giao dịch: {order.bank_ref || "—"}</p>

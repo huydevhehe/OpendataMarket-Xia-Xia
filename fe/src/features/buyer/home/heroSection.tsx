@@ -5,6 +5,7 @@ import { Rocket, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { motion } from "framer-motion";
+import { useLanguage } from "@/context/LanguageContext";
 
 // Animation variants giống file Hero bạn gửi
 const fadeUp = {
@@ -17,11 +18,13 @@ const fadeUp = {
 };
 
 export function HeroSection() {
+  const { language } = useLanguage();
+
   const stats = [
-    { value: "1,250+", label: "Datasets" },
-    { value: "50,000+", label: "Người dùng" },
-    { value: "1M+", label: "Lượt tải" },
-    { value: "99%", label: "Hài lòng" },
+    { value: "1,250+", label: language === "zh-TW" ? "精選資料集" : "Datasets" },
+    { value: "50,000+", label: language === "zh-TW" ? "會員用戶" : "Người dùng" },
+    { value: "1M+", label: language === "zh-TW" ? "累計下載量" : "Lượt tải" },
+    { value: "99%", label: language === "zh-TW" ? "滿意度好評" : "Hài lòng" },
   ];
 
   const scrollToModels = () => {
@@ -66,20 +69,21 @@ export function HeroSection() {
           custom={0.0}
         >
           <h1 className="font-bold text-5xl sm:text-6xl lg:text-7xl mb-6 leading-tight text-white text-center">
-            Chợ{" "}
+            {language === "zh-TW" ? "台灣首選 " : "Chợ "}
             <span className="bg-gradient-to-r from-purple-400 to-pink-500 bg-clip-text text-transparent">
-              Dataset
+              {language === "zh-TW" ? "開放資料集" : "Dataset"}
             </span>{" "}
-            Chất lượng
+            {language === "zh-TW" ? "交易市集" : "Chất lượng"}
             <br />
             <span className="bg-gradient-to-r from-purple-400 to-pink-500 bg-clip-text text-transparent drop-shadow-[0_0_15px_rgba(168,85,247,0.6)]">
-              Việt Nam
+              {language === "zh-TW" ? "OpenDataMarket 台灣" : "Đài Loan (Taiwan)"}
             </span>
           </h1>
 
           <p className="text-xl sm:text-2xl text-gray-300 mb-8 max-w-3xl mx-auto">
-            Khám phá, thử nghiệm và mua các mô hình AI tiên tiến nhất. Thanh
-            toán dễ dàng bằng VND hoặc tiền điện tử.
+            {language === "zh-TW"
+              ? "探索、評估與購買最優質的商業分析與 AI 訓練資料集。全站採新臺幣 (NT$) 計價，支援台灣 Pay 與 ATM 轉帳，享 3 天代管保障。"
+              : "Khám phá, thử nghiệm và mua các tập dữ liệu AI tiên tiến nhất. Thanh toán dễ dàng bằng NT$, Taiwan Pay & ATM chuyển khoản ngân hàng."}
           </p>
         </motion.div>
 
@@ -98,15 +102,16 @@ export function HeroSection() {
             className="bg-gradient-to-r from-purple-500 to-pink-500 hover:shadow-purple-500/40 hover:scale-105 transition-all duration-300 px-8 py-4 text-lg cursor-pointer"
           >
             <Rocket className="mr-2 h-5 w-5" />
-            Khám phá ngay
+            {language === "zh-TW" ? "立即探索市集" : "Khám phá ngay"}
           </Button>
           <Button
             variant="outline"
             size="lg"
+            onClick={scrollToModels}
             className="border border-purple-500/30 text-purple-300 hover:bg-purple-500/10 transition-all duration-300 px-8 py-4 text-lg cursor-pointer rounded-lg"
           >
             <Play className="mr-2 h-5 w-5" />
-            Xem demo
+            {language === "zh-TW" ? "精選推薦" : "Xem demo"}
           </Button>
         </motion.div>
 

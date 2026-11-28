@@ -25,8 +25,11 @@ export const registerService = async (data: {
         full_name,
     } = data
 
+    // Tuyệt đối không cho phép đăng ký trực tiếp role admin từ client
+    const safeRole = role === 'seller' ? 'seller' : 'buyer';
+
     // Nếu role là seller nhưng không có bank_account → báo lỗi
-    if (role === 'seller' && !bank_account) {
+    if (safeRole === 'seller' && !bank_account) {
         throw new Error('Seller bắt buộc phải có tài khoản ngân hàng')
     }
 
@@ -60,7 +63,7 @@ export const registerService = async (data: {
             phone_number,
             bank_account,
             bank_name,
-            role: role as any, // Prisma enum Role
+            role: safeRole as any, // Prisma enum Role (buyer / seller)
             full_name,
             // is_active, created_at, updated_at → Prisma tự set
         },

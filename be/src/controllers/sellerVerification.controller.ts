@@ -37,7 +37,13 @@ export class SellerVerificationController {
         !back_image_url
       ) {
         return res.status(400).json({
-          message: "Thiếu thông tin required trong form đăng ký seller.",
+          message: "請完整填寫所有必要之賣家申請欄位與證件照片。",
+        });
+      }
+
+      if (!/^[A-Z][0-9]{9}$/.test(id_number.trim().toUpperCase())) {
+        return res.status(400).json({
+          message: "身分證字號或居留證號格式錯誤 (需為1碼大寫英文字母 + 9碼數字，例如：A123456789)。",
         });
       }
 

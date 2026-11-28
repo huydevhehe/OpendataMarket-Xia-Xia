@@ -197,7 +197,7 @@ export default function SellerEscrowPage() {
                   <div className="text-right min-w-[140px]">
                     <p className="text-xs text-slate-400 mb-1">Số tiền</p>
                     <p className="text-lg font-semibold text-emerald-400">
-                      {e.amount.toLocaleString("vi-VN")} VND
+                      NT$ {e.amount.toLocaleString("zh-TW")} 元
                     </p>
                   </div>
                 </div>

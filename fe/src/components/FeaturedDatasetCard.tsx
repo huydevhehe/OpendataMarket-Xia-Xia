@@ -20,10 +20,10 @@ export default function FeaturedDatasetCard({ dataset, onView }: FeaturedDataset
 
     const priceLabel =
         priceVnd > 0
-            ? `${priceVnd.toLocaleString()} VNĐ`
+            ? `NT$ ${priceVnd.toLocaleString()} 元`
             : priceEth > 0
                 ? `${priceEth} ETH`
-                : "Miễn phí";
+                : "免費 (Free)";
 
     const priceColor =
         priceVnd > 0 || priceEth > 0 ? "text-purple-300" : "text-green-400";
@@ -61,7 +61,7 @@ export default function FeaturedDatasetCard({ dataset, onView }: FeaturedDataset
                     </h1>
                     <p className="text-gray-300 text-base md:text-lg mb-6 line-clamp-3">
                         {dataset.description ||
-                            "Khám phá dataset độc quyền được chia sẻ bởi cộng đồng AI Việt Nam."}
+                            "探索由台灣資料與 AI 社群所分享的高價值獨家開放資料集。"}
                     </p>
 
                     <div className="flex items-center gap-4 text-sm text-gray-400">

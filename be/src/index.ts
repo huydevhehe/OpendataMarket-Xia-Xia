@@ -28,10 +28,21 @@ import withdrawRoutes from "./routes/withdraw.route";
 import cookieParser from "cookie-parser";
 
 import complaintRoute from "./routes/complaint.route";
+import { autoReleaseExpiredEscrows } from "./services/escrow.service";
 
 const prisma = new PrismaClient();
 const app = express();
 const port = 3001;
+
+// ✅ Create HTTP server & Socket.IO
+const server = http.createServer(app);
+const io = new Server(server, {
+    cors: {
+        origin: ["http://localhost:3000", "http://localhost:3001"],
+        methods: ["GET", "POST"],
+        credentials: true,
+    },
+});
 
 // ✅ Middleware
 app.use(
@@ -48,8 +59,19 @@ app.use(express.json());
 app.use(cookieParser());
 app.use(express.urlencoded({ extended: true }));
 
-
 app.set("trust proxy", 1);
+
+// ⭐ Attach socket.io vào request trước khi vào routes
+app.use((req, res, next) => {
+    (req as any).io = io;
+    next();
+});
+
+// ⚙️ Static file an toàn (CHỈ public ảnh thumbnail, qr-code và seller avatar/CCCD cho admin xem, KHÔNG public trực tiếp folder datasets)
+app.use("/upload/thumbnails", express.static(path.join(__dirname, "../public/upload/thumbnails")));
+app.use("/upload/seller", express.static(path.join(__dirname, "../public/upload/seller")));
+app.use("/upload/qr-code.png", express.static(path.join(__dirname, "../public/upload/qr-code.png")));
+
 // ✅ Routes
 app.use("/", loginRouter);
 app.use("/", register);
@@ -70,26 +92,8 @@ app.use("/withdraw", withdrawRoutes);
 app.use("/deposit", depositRoutes);
 
 app.use("/api/complaints", complaintRoute);
-// ⚙️ Static file
-app.use("/upload", express.static(path.join(__dirname, "../public/upload")));
-
-// ✅ Create HTTP server (Socket.IO cần attach vào HTTP server)
-const server = http.createServer(app);
-app.use("/seller-upload", sellerUploadRouter); // 👈 prefix
-// ✅ Route upload API
+app.use("/seller-upload", sellerUploadRouter);
 app.use("/api/upload", uploadRouter);
-app.use((req, res, next) => {
-    req.io = io;  // ⭐ attach socket.io vào request
-    next();
-});
-// ✅ Initialize Socket.IO
-const io = new Server(server, {
-    cors: {
-        origin: "http://localhost:3000",
-        methods: ["GET", "POST"],
-        credentials: true,
-    },
-});
 
 // 🔐 Middleware xác thực Socket.IO bằng JWT
 // 🔐 Middleware xác thực Socket.IO + load full user info
@@ -194,4 +198,9 @@ io.on("connection", (socket) => {
 // ✅ Khởi động server (phải là server.listen chứ không phải app.listen)
 server.listen(port, () => {
     console.log(`🚀 Server running at http://localhost:${port}`);
+    // Quét tự động giải ngân Escrow khi khởi động và định kỳ mỗi 10 phút
+    autoReleaseExpiredEscrows();
+    setInterval(() => {
+        autoReleaseExpiredEscrows();
+    }, 10 * 60 * 1000);
 });

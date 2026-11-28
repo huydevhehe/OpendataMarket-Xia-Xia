@@ -74,7 +74,7 @@ export default function DatasetDetailPage() {
                                         <a href={`/dataset/${dataset.dataset_id}/payment`}>
                                             <Button className="bg-blue-600 hover:bg-blue-700 text-white rounded-full px-5 py-2.5 flex items-center gap-2 cursor-pointer">
                                                 <Download className="w-5 h-5" />
-                                                {dataset.price_vnd.toLocaleString()} <span className="hidden sm:inline">VNĐ</span>
+                                                NT$ {dataset.price_vnd.toLocaleString()} <span className="hidden sm:inline">元</span>
                                             </Button>
                                         </a>
                                     )}

@@ -69,16 +69,16 @@ export default function DatasetCheckoutPage() {
                                     <strong className="text-white">Danh mục:</strong> {currentDataset.category?.name}
                                 </p>
                                 <p>
-                                    <strong className="text-white">Người bán:</strong> {currentDataset.seller?.full_name}
+                                    <strong className="text-white">賣家 (Seller):</strong> {currentDataset.seller?.full_name}
                                 </p>
                                 <p>
-                                    <strong className="text-white">Giá VNĐ:</strong>{" "}
+                                    <strong className="text-white">售價 (TWD):</strong>{" "}
                                     <span className="text-green-400 font-medium">
-                                        {currentDataset.price_vnd?.toLocaleString("vi-VN")} đ
+                                        NT$ {currentDataset.price_vnd?.toLocaleString("zh-TW")} 元
                                     </span>
                                 </p>
                                 <p>
-                                    <strong className="text-white">Giá ETH:</strong>{" "}
+                                    <strong className="text-white">ETH:</strong>{" "}
                                     <span className="text-blue-400 font-medium">{currentDataset.price_eth} ETH</span>
                                 </p>
                             </div>
@@ -89,9 +89,9 @@ export default function DatasetCheckoutPage() {
                     <div className="pt-6 border-t border-gray-700/50 mt-6 flex justify-between items-center">
                         {/* Tổng thanh toán */}
                         <p className="text-xl font-bold text-cyan-400">
-                            Tổng thanh toán:{" "}
+                            應付總額 (Total):{" "}
                             {currentDataset.price_vnd
-                                ? `${currentDataset.price_vnd.toLocaleString("vi-VN")} VNĐ`
+                                ? `NT$ ${currentDataset.price_vnd.toLocaleString("zh-TW")} 元`
                                 : `${currentDataset.price_eth} ETH`}
                         </p>
 
@@ -102,7 +102,7 @@ export default function DatasetCheckoutPage() {
                             }
                             className="px-8 py-3 text-white bg-blue-600 hover:bg-blue-500 rounded-full font-semibold transition-all duration-300 transform hover:scale-105 hover:shadow-xl hover:shadow-blue-500/50"
                         >
-                            Xác nhận thanh toán ✨
+                            前往確認條款付款 ✨
                         </Button>
                     </div>
                 </CardContent>

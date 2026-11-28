@@ -145,7 +145,7 @@ export default function WalletAdminFeature() {
       toast.success(
         `${
           adjustMode === "add" ? "Đã cộng" : "Đã trừ"
-        } ${raw.toLocaleString()} VND. Số dư mới: ${updated.balance.toLocaleString()} VND.`,
+        } NT$ ${raw.toLocaleString()} 元. Số dư mới: NT$ ${updated.balance.toLocaleString()} 元.`,
       );
 
       setDialogOpen(false);
@@ -223,15 +223,15 @@ export default function WalletAdminFeature() {
                     <span className="font-mono">{w.user.user_id}</span>
                   </p>
                   <p className="text-sm">
-                    Số dư khả dụng:{" "}
-                    <span className="font-semibold">
-                      {w.balance.toLocaleString()} VND
+                    可用餘額 / Số dư:{" "}
+                    <span className="font-semibold text-emerald-400">
+                      NT$ {w.balance.toLocaleString()} 元
                     </span>
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    Tiền đang treo:{" "}
+                    代管中資金 / Tiền treo:{" "}
                     <span className="font-semibold">
-                      {w.pending_balance.toLocaleString()} VND
+                      NT$ {w.pending_balance.toLocaleString()} 元
                     </span>
                   </p>
                 </div>
@@ -265,7 +265,7 @@ export default function WalletAdminFeature() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
-              {adjustMode === "add" ? "Cộng tiền ví" : "Trừ tiền ví"}
+              {adjustMode === "add" ? "Cộng tiền ví (NT$)" : "Trừ tiền ví (NT$)"}
             </DialogTitle>
             <DialogDescription>
               {selectedWallet
@@ -282,20 +282,19 @@ export default function WalletAdminFeature() {
             <div className="space-y-4">
               <div className="text-sm">
                 <p>
-                  Số dư hiện tại:{" "}
-                  <span className="font-semibold">
-                    {selectedWallet.balance.toLocaleString()} VND
+                  當前餘額 / Số dư hiện tại:{" "}
+                  <span className="font-semibold text-emerald-400">
+                    NT$ {selectedWallet.balance.toLocaleString()} 元
                   </span>
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Tiền đang treo:{" "}
-                  {selectedWallet.pending_balance.toLocaleString()} VND
+                  代管中資金 / Tiền đang treo: NT$ {selectedWallet.pending_balance.toLocaleString()} 元
                 </p>
               </div>
 
               <div className="space-y-2">
                 <Label htmlFor="amount">
-                  Số tiền cần {adjustMode === "add" ? "cộng" : "trừ"} (VND)
+                  Số tiền cần {adjustMode === "add" ? "cộng" : "trừ"} (NT$)
                 </Label>
                 <Input
                   id="amount"
@@ -303,7 +302,7 @@ export default function WalletAdminFeature() {
                   min={0}
                   value={amountInput}
                   onChange={(e) => setAmountInput(e.target.value)}
-                  placeholder="Nhập số tiền..."
+                  placeholder="Nhập số tiền NT$..."
                 />
               </div>
 
@@ -321,7 +320,7 @@ export default function WalletAdminFeature() {
                 Dự kiến số dư sau khi{" "}
                 {adjustMode === "add" ? "cộng" : "trừ"}:{" "}
                 <span className="font-semibold text-white">
-                  {previewBalance.toLocaleString()} VND
+                  NT$ {previewBalance.toLocaleString()} 元
                 </span>
               </div>
             </div>

@@ -13,7 +13,7 @@ router.post("/", verifyToken, requireRole(["buyer"]), complaintController.create
 
 router.patch("/:id/seller", verifyToken, requireRole(["seller"]), complaintController.sellerRespond);
 
-router.patch("/:id/admin/refund", adminRefundController); 
+router.patch("/:id/admin/refund", verifyToken, requireRole(["admin"]), adminRefundController); 
 
 router.patch("/:id/admin/close", verifyToken, requireRole(["admin"]), complaintController.adminClose);
 

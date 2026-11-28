@@ -106,11 +106,11 @@ export default function AddDatasetModal({ token, onClose }: AddDatasetModalProps
                     {/* Prices */}
                     <div className="grid grid-cols-2 gap-4">
                         <div>
-                            <label className="block text-slate-400 text-sm font-medium mb-1">Giá (VND)</label>
+                            <label className="block text-slate-400 text-sm font-medium mb-1">價格 / Giá (NT$)</label>
                             <div className="relative">
                                 <Input
                                     type="number"
-                                    placeholder="Giá VND"
+                                    placeholder="NT$ 價格"
                                     value={formData.price_vnd}
                                     className="pl-10 bg-slate-900 border-slate-700 text-white placeholder:text-slate-500 rounded-lg focus:ring-2 focus:ring-purple-600 focus:border-transparent"
                                     onChange={e => handleChange("price_vnd", Number(e.target.value))}

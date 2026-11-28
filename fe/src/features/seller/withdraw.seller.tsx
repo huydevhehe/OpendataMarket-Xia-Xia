@@ -160,7 +160,7 @@ export default function WithdrawSellerPage() {
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-medium text-slate-50">
-                  {w.amount.toLocaleString()} VND
+                  NT$ {w.amount.toLocaleString()} 元
                 </span>
                 <span
                   className={`text-[11px] uppercase tracking-wide border px-2 py-0.5 rounded-full ${getStatusBadgeClass(
@@ -171,8 +171,9 @@ export default function WithdrawSellerPage() {
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-1">
-                Tạo lúc:{" "}
-                {new Date(w.created_at).toLocaleString("vi-VN", {
+                時間 / Tạo lúc:{" "}
+                {new Date(w.created_at).toLocaleString("zh-TW", {
+                  timeZone: "Asia/Taipei",
                   hour: "2-digit",
                   minute: "2-digit",
                   day: "2-digit",
@@ -195,20 +196,20 @@ export default function WithdrawSellerPage() {
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70">
           <div className="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-6 space-y-4">
             <h3 className="text-lg font-semibold text-white">
-              Yêu cầu rút tiền
+              申請提領 / Yêu cầu rút tiền
             </h3>
             <p className="text-sm text-slate-300">
-              Nhập số tiền muốn rút (VND). Hệ thống sẽ trừ khỏi số dư khả dụng.
+              請輸入欲提領金額 (新臺幣 NT$)，款項將匯入您綁定之台灣銀行帳號。
             </p>
 
             <div className="space-y-2">
               <label className="text-xs text-slate-400">
-                Số tiền cần rút (VND)
+                提領金額 / Số tiền cần rút (NT$)
               </label>
               <input
                 type="number"
-                min={0}
-                placeholder="Ví dụ: 500000"
+                min={100}
+                placeholder="例如：1000"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 className="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"

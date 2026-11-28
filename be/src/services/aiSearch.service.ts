@@ -87,35 +87,63 @@ const STOPWORDS = [
   "mắc",
   "đắt",
   "nhất",
-  "nhất",
   "bán",
   "chạy",
+  "資料",
+  "數據",
+  "資料集",
+  "數據集",
+  "我想",
+  "我要",
+  "請問",
+  "請幫",
+  "幫我",
+  "搜尋",
+  "查詢",
+  "找",
+  "看",
+  "價格",
+  "元",
+  "塊",
+  "錢",
+  "台幣",
+  "新台幣",
+  "nt$",
+  "twd",
+  "以下",
+  "以上",
+  "之間",
+  "推薦",
+  "便宜",
+  "最新",
 ];
 
 /**
- * Từ đồng nghĩa Anh ↔ Việt cơ bản để đảm bảo search được
- * ngay cả khi AI fail. (fruit -> trái cây, mango -> xoài, ...)
+ * Từ đồng nghĩa Anh ↔ Trung (繁體) ↔ Việt cơ bản để đảm bảo search được
  */
 const SYNONYM_MAP: Record<string, string[]> = {
-  fruit: ["trái cây", "hoa quả", "trái"],
-  fruits: ["trái cây", "hoa quả", "trái"],
-  vegetable: ["rau củ", "rau", "thực vật"],
-  vegetables: ["rau củ", "rau", "thực vật"],
-  mango: ["xoài", "trái xoài", "trái cây"],
-  apple: ["táo", "trái táo", "trái cây"],
-  orange: ["cam", "trái cam", "trái cây"],
-  banana: ["chuối", "trái chuối", "trái cây"],
-  "dragon": ["thanh long", "trái thanh long", "trái cây"],
-  "dragonfruit": ["thanh long", "trái thanh long", "trái cây"],
-  "dragon-fruit": ["thanh long", "trái thanh long", "trái cây"],
+  fruit: ["水果", "trái cây", "hoa quả", "trái"],
+  fruits: ["水果", "trái cây", "hoa quả", "trái"],
+  vegetable: ["蔬菜", "rau củ", "rau", "thực vật"],
+  vegetables: ["蔬菜", "rau củ", "rau", "thực vật"],
+  mango: ["芒果", "xoài", "trái xoài"],
+  apple: ["蘋果", "táo", "trái táo"],
+  orange: ["柳丁", "橘子", "cam", "trái cam"],
+  banana: ["香蕉", "chuối", "trái chuối"],
+  dragon: ["火龍果", "thanh long"],
+  dragonfruit: ["火龍果", "thanh long"],
+  finance: ["金融", "財經", "股票", "tai chinh"],
+  medical: ["醫療", "健保", "醫學", "y te"],
+  weather: ["氣象", "天氣", "降雨", "thoi tiet"],
+  traffic: ["交通", "車流", "捷運", "giao thong"],
 };
 
 /**
- * Thông tin ràng buộc giá tiền trích từ câu hỏi.
+ * Thông tin ràng buộc giá tiền trích từ câu hỏi (NT$ - TWD).
  */
 type PriceConstraint = {
-  minPrice?: number; // VND
-  maxPrice?: number; // VND
+  minPrice?: number; // NT$
+  maxPrice?: number; // NT$
 };
 
 /**
@@ -342,42 +370,66 @@ async function expandKeywordsWithAI(
 }
 
 /**
- * Trích ràng buộc giá từ câu hỏi.
+ * Trích ràng buộc giá từ câu hỏi (hỗ trợ NT$, 元, 塊, 萬, k, dưới/trên, 以下/以上, 到/至).
  * Ví dụ:
- *  - "dưới 20k", "under 20k", "less than 20000" -> maxPrice = 20000
- *  - "trên 20k", "hơn 20k", "more than 20k"     -> minPrice = 20000
+ *  - "500元以下", "500塊以下", "低於500", "dưới 500", "under 500" -> maxPrice = 500
+ *  - "100元以上", "高於100", "hơn 100", "more than 100"          -> minPrice = 100
+ *  - "100到500元", "100 - 500 NT$"                              -> minPrice = 100, maxPrice = 500
  */
 function extractPriceConstraint(query: string): PriceConstraint {
   const q = query.toLowerCase();
   const constraint: PriceConstraint = {};
 
-  // 1. Tìm khoảng giá "từ X đến Y" hoặc "từ X tới Y" hoặc "X - Y"
-  const rangeMatch = q.match(/(\d+)\s*(k|nghìn|ngàn|000)?\s*(?:đến|tới|-)\s*(\d+)\s*(k|nghìn|ngàn|000)?/);
+  // 1. Tìm khoảng giá: "100 到 500", "100 至 500", "100 - 500", "từ 100 đến 500"
+  const rangeMatch = q.match(/(\d+)\s*(k|萬|万|000)?\s*(?:到|至|đến|tới|-)\s*(\d+)\s*(k|萬|万|000)?/);
   
   if (rangeMatch) {
     let minVal = parseInt(rangeMatch[1], 10);
     const minUnit = rangeMatch[2];
-    if (minUnit === "k" || minUnit === "nghìn" || minUnit === "ngàn") minVal *= 1000;
+    if (minUnit === "k") minVal *= 1000;
+    if (minUnit === "萬" || minUnit === "万") minVal *= 10000;
 
     let maxVal = parseInt(rangeMatch[3], 10);
     const maxUnit = rangeMatch[4];
-    if (maxUnit === "k" || maxUnit === "nghìn" || maxUnit === "ngàn") maxVal *= 1000;
+    if (maxUnit === "k") maxVal *= 1000;
+    if (maxUnit === "萬" || maxUnit === "万") maxVal *= 10000;
 
     constraint.minPrice = minVal;
     constraint.maxPrice = maxVal;
     return constraint;
   }
 
-  // 2. Tìm một con số đơn lẻ và hướng (dưới/trên)
-  const numMatch = q.match(/(\d+)\s*(k|nghìn|ngàn|000)?/);
+  // 2. Tìm một con số đơn lẻ và hướng (dưới/trên, 以下/以上, 低於/高於)
+  const numMatch = q.match(/(\d+)\s*(k|萬|万|000)?/);
   if (!numMatch) return {};
 
   let value = parseInt(numMatch[1], 10);
   const unit = numMatch[2];
-  if (unit === "k" || unit === "nghìn" || unit === "ngàn") value *= 1000;
+  if (unit === "k") value *= 1000;
+  if (unit === "萬" || unit === "万") value *= 10000;
 
-  const hasUnder = q.includes("dưới") || q.includes("under") || q.includes("less than") || q.includes("<") || q.includes("đến");
-  const hasOver = q.includes("trên") || q.includes("hơn") || q.includes("ít nhất") || q.includes("từ") || q.includes("greater than") || q.includes("more than") || q.includes(">");
+  const hasUnder =
+    q.includes("以下") ||
+    q.includes("低於") ||
+    q.includes("小於") ||
+    q.includes("dưới") ||
+    q.includes("under") ||
+    q.includes("less than") ||
+    q.includes("<") ||
+    q.includes("đến");
+
+  const hasOver =
+    q.includes("以上") ||
+    q.includes("高於") ||
+    q.includes("大於") ||
+    q.includes("超過") ||
+    q.includes("trên") ||
+    q.includes("hơn") ||
+    q.includes("ít nhất") ||
+    q.includes("từ") ||
+    q.includes("greater than") ||
+    q.includes("more than") ||
+    q.includes(">");
 
   if (hasUnder && !hasOver) {
     constraint.maxPrice = value;
@@ -472,17 +524,17 @@ async function buildAiReply(
   priceConstraint: PriceConstraint,
   relaxedByPrice: boolean
 ): Promise<string> {
+  const isVN = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(originalQuery);
+
   if (!OPENROUTER_API_KEY) {
     if (relaxedByPrice && priceConstraint.maxPrice) {
-      return (
-        "Mình không tìm được dataset đúng tiêu chí giá bạn đặt ra, " +
-        "nhưng đây là một số bộ dữ liệu gần nhất về chủ đề bạn quan tâm. Bạn xem thử nhé."
-      );
+      return isVN
+        ? "Không tìm thấy dataset đúng mức giá bạn yêu cầu, nhưng đây là một số bộ dữ liệu gần nhất về chủ đề này (giá tính theo NT$)."
+        : "未找到完全符合您預算條件的資料集，為您推薦以下主題最相關的優質資料集供參考。";
     }
-    return (
-      "Mình đã tìm được một số dataset khá phù hợp với nhu cầu của bạn, " +
-      "bạn xem danh sách bên dưới nhé."
-    );
+    return isVN
+      ? "Đã tìm thấy một số dataset phù hợp với nhu cầu của bạn bên dưới (giá tính theo NT$ Đài Loan)."
+      : "已為您找到符合需求的相關資料集，請參考下方列表：";
   }
 
   const listText = datasets
@@ -491,31 +543,31 @@ async function buildAiReply(
         d.tags?.map((t: { name: string }) => t.name).join(", ") || "";
       return `${idx + 1}. ${d.title} - ${
         d.description ?? ""
-      }${tagNames ? ` (Tags: ${tagNames})` : ""} (Giá: ${
-        d.price_vnd != null ? d.price_vnd.toLocaleString("vi-VN") + " VND" : "N/A"
-      })`;
+      }${tagNames ? ` (標籤: ${tagNames})` : ""} (價格: NT$ ${
+        d.price_vnd != null ? Number(d.price_vnd).toLocaleString("zh-TW") : "0"
+      } 元)`;
     })
     .join("\n");
 
   const priceNoteParts: string[] = [];
   if (priceConstraint?.maxPrice) {
     priceNoteParts.push(
-      `giá tối đa khoảng ${priceConstraint.maxPrice.toLocaleString("vi-VN")} VND`
+      `最高預算約 NT$ ${priceConstraint.maxPrice.toLocaleString("zh-TW")} 元`
     );
   }
   if (priceConstraint?.minPrice) {
     priceNoteParts.push(
-      `giá tối thiểu khoảng ${priceConstraint.minPrice.toLocaleString("vi-VN")} VND`
+      `最低預算約 NT$ ${priceConstraint.minPrice.toLocaleString("zh-TW")} 元`
     );
   }
 
   const priceText = priceNoteParts.length
-    ? priceNoteParts.join(" và ")
-    : "không có ràng buộc giá rõ ràng";
+    ? priceNoteParts.join(" 且 ")
+    : "無明確預算限制";
 
   const relaxText = relaxedByPrice
-    ? "Lưu ý: không tìm được dataset đúng tiêu chí giá, nên mình gợi ý những bộ gần nhất về nội dung."
-    : "Các dataset bên dưới đều nằm trong phạm vi giá (nếu người dùng có đề cập).";
+    ? "備註：因無完全符合預算條件者，已放寬價格篩選，推薦主題最相近之資料集。"
+    : "下方資料集皆符合預算條件（若有指定）。";
 
   const resp = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
@@ -532,30 +584,27 @@ async function buildAiReply(
         {
           role: "system",
           content:
-            "Bạn là trợ lý gợi ý dataset cho sàn OpenDataMarket. " +
-            "Người dùng mô tả nhu cầu dataset bằng tiếng Việt hoặc tiếng Anh. " +
-            "Hệ thống đã chuẩn hóa danh sách từ khóa, trích ràng buộc giá (nếu có) và tìm được một số dataset phù hợp. " +
-            "Nhiệm vụ của bạn: trả lời BẰNG TIẾNG VIỆT, tối đa 1–2 câu, không quá 40 từ. " +
-            "Giọng thân thiện, xưng 'Mình'. " +
-            "Hãy: 1) công nhận nhu cầu người dùng, 2) nói ngắn gọn là các dataset liệt kê bên dưới khá phù hợp với các từ khóa/giá đó, " +
-            "3) nếu hệ thống phải relax điều kiện giá thì nhắc nhẹ để người dùng hiểu, 4) mời người dùng mô tả thêm nếu cần dataset chi tiết hơn.\n\n" +
-            "TỪ KHÓA ĐÃ CHUẨN HÓA: " +
+            "您是 OpenDataMarket 資料交易平台的智慧推薦助理。\n" +
+            "規範：\n" +
+            "1. 預設以【繁體中文】回答，語氣專業熱誠，以「為您推薦」或「已為您找到」開頭。\n" +
+            "2. 若使用者使用越南語提問，請以親切清楚的越南語回覆。\n" +
+            "3. 幣別一律為新臺幣 NT$ (元)，嚴禁使用越盾 VND。\n" +
+            "4. 回覆精簡（1至2句話，不超過 50 個字），確認使用者需求並引導檢視下方推薦之資料集清單。\n\n" +
+            "已正規化關鍵字: " +
             JSON.stringify(keywords) +
-            "\n" +
-            "THÔNG TIN GIÁ: " +
+            "\n價格資訊: " +
             priceText +
             "\n" +
             relaxText +
-            "\n\n" +
-            "DANH SÁCH DATASET PHÙ HỢP:\n" +
+            "\n\n候選資料集列表:\n" +
             listText,
         },
         {
           role: "user",
           content:
-            "Câu hỏi ban đầu của mình là: " +
+            "使用者原始提問: " +
             originalQuery +
-            ". Hãy gợi ý ngắn cho mình dựa trên các dataset trên.",
+            "。請根據以上資料集提供一句精準推薦回覆。",
         },
       ],
     }),
@@ -564,22 +613,20 @@ async function buildAiReply(
   if (!resp.ok) {
     console.error("buildAiReply error status:", resp.status);
     if (relaxedByPrice && priceConstraint.maxPrice) {
-      return (
-        "Mình không tìm được dataset đúng tiêu chí giá bạn đặt ra, " +
-        "nhưng đây là một số bộ dữ liệu gần nhất về chủ đề bạn quan tâm. Bạn xem thử nhé."
-      );
+      return isVN
+        ? "Không tìm thấy dataset đúng tiêu chí giá bạn đặt ra, nhưng đây là một số bộ dữ liệu gần nhất về chủ đề này."
+        : "未找到完全符合預算的資料集，已為您推薦主題最相關之資料集。";
     }
-    return (
-      "Mình đã tìm được một số dataset khá phù hợp với nhu cầu của bạn, " +
-      "bạn xem danh sách bên dưới nhé."
-    );
+    return isVN
+      ? "Đã tìm thấy một số dataset khá phù hợp với nhu cầu của bạn bên dưới."
+      : "已為您找到相關度最高之資料集，請參閱下方推薦清單。";
   }
 
   const data = await resp.json();
   return (
     data?.choices?.[0]?.message?.content?.trim() ||
-    (relaxedByPrice && priceConstraint.maxPrice
-      ? "Mình không tìm được dataset đúng tiêu chí giá bạn đặt ra, nhưng đây là một số bộ dữ liệu gần nhất về chủ đề bạn quan tâm."
-      : "Mình đã tìm được một số dataset khá phù hợp với nhu cầu của bạn, bạn xem danh sách bên dưới nhé.")
+    (isVN
+      ? "Đã tìm thấy một số dataset phù hợp với nhu cầu của bạn bên dưới."
+      : "已為您找到符合需求的相關資料集，請參考下方列表。")
   );
 }

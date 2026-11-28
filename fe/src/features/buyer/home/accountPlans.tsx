@@ -7,73 +7,85 @@ import { Card } from "@/components/ui/card";
 import { Check } from "lucide-react";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
+import { useLanguage } from "@/context/LanguageContext";
 
 type PlanId = "buyer" | "seller" | "enterprise";
 
-const plans = [
-  {
-    id: "buyer",
-    titleEn: "Buyer account",
-    titleVi: "Tài khoản người mua",
-    price: "Free",
-    priceSub: "/month",
-    button: "Đăng ký miễn phí",
-    description:
-      "Phù hợp cho người dùng muốn tải dữ liệu và khám phá kho dữ liệu.",
-    features: [
-      "Tải xuống tập dữ liệu miễn phí hoặc có phí",
-      "Theo dõi lịch sử tải xuống",
-      "Tìm kiếm & lọc dataset nâng cao",
-      "Hỗ trợ qua email",
-    ],
-  },
-  {
-    id: "seller",
-    titleEn: "Seller account",
-    titleVi: "Tài khoản người bán",
-    price: "$0",
-    priceSub: "/month · transaction fee applies",
-    button: "Đăng ký người bán",
-    description:
-      "Dành cho người bán tập dữ liệu muốn đăng, quản lý doanh thu và khách hàng.",
-    features: [
-      "Đăng và quản lý dataset",
-      "Bảng điều khiển doanh thu",
-      "Rút tiền tự động theo chu kỳ",
-      "Thống kê lượt tải & hành vi người dùng",
-      "Hỗ trợ ưu tiên",
-    ],
-  },
-  {
-    id: "enterprise",
-    titleEn: "Business account",
-    titleVi: "Doanh nghiệp",
-    price: "Coming soon",
-    button: "Sắp ra mắt",
-    description:
-      "Giải pháp dành cho tổ chức lớn với nhu cầu bảo mật, tích hợp và mở rộng.",
-    features: [
-      "Quản lý nhiều phòng ban",
-      "Phân quyền nâng cao",
-      "Ký hợp đồng SLA",
-      "Tích hợp hệ thống nội bộ",
-    ],
-  },
-];
-
-const fadeUp = {
-  hidden: { opacity: 0, y: 50 },
-  visible: (delay: number = 0) => ({
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.8, delay },
-  }),
-};
-
 export default function AccountPlans() {
   const router = useRouter();
+  const { language } = useLanguage();
   const [selected, setSelected] = useState<PlanId>("seller");
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+
+  const plans = [
+    {
+      id: "buyer",
+      titleEn: "Buyer account",
+      titleVi: language === "zh-TW" ? "買家會員" : "Tài khoản người mua",
+      price: language === "zh-TW" ? "免費" : "Free",
+      priceSub: language === "zh-TW" ? "/ 終身免費" : "/month",
+      button: language === "zh-TW" ? "免費註冊買家" : "Đăng ký miễn phí",
+      description: language === "zh-TW"
+        ? "適合需要搜尋、下載高品質資料集與進行 AI 模型訓練的研究人員與開發者。"
+        : "Phù hợp cho người dùng muốn tải dữ liệu và khám phá kho dữ liệu.",
+      features: language === "zh-TW" ? [
+        "瀏覽並下載公開免費或付費資料集",
+        "完整已購訂單與版本下載歷史記錄",
+        "支援 AI 語意搜尋與多維度篩選",
+        "3 天智慧代管 (Escrow) 買家權益保障",
+      ] : [
+        "Tải xuống tập dữ liệu miễn phí hoặc có phí",
+        "Theo dõi lịch sử tải xuống",
+        "Tìm kiếm & lọc dataset nâng cao",
+        "Hỗ trợ qua email",
+      ],
+    },
+    {
+      id: "seller",
+      titleEn: "Seller account",
+      titleVi: language === "zh-TW" ? "認證賣家" : "Tài khoản người bán",
+      price: "NT$ 0",
+      priceSub: language === "zh-TW" ? "/ 免年費 · 僅收取交易手續費" : "/month · transaction fee applies",
+      button: language === "zh-TW" ? "申請成為認證賣家" : "Đăng ký người bán",
+      description: language === "zh-TW"
+        ? "專為資料提供者、數據工程師打造，具備完善的銷售數據儀表板與撥款功能。"
+        : "Dành cho người bán tập dữ liệu muốn đăng, quản lý doanh thu và khách hàng.",
+      features: language === "zh-TW" ? [
+        "刊登並自訂資料集價格與授權條款",
+        "即時營運數據與買家評價分析後台",
+        "支援提領至台灣各主要銀行帳戶",
+        "AI 智慧初審加速賣家身分認證",
+        "專屬高權限賣家客服支援",
+      ] : [
+        "Đăng và quản lý dataset",
+        "Bảng điều khiển doanh thu",
+        "Rút tiền tự động theo chu kỳ",
+        "Thống kê lượt tải & hành vi người dùng",
+        "Hỗ trợ ưu tiên",
+      ],
+    },
+    {
+      id: "enterprise",
+      titleEn: "Business account",
+      titleVi: language === "zh-TW" ? "企業旗艦版" : "Doanh nghiệp",
+      price: language === "zh-TW" ? "敬請期待" : "Coming soon",
+      button: language === "zh-TW" ? "即將推出" : "Sắp ra mắt",
+      description: language === "zh-TW"
+        ? "專為大型企業、金融機構與學術機構量身打造的大規模資料治理採購方案。"
+        : "Giải pháp dành cho tổ chức lớn với nhu cầu bảo mật, tích hợp và mở rộng.",
+      features: language === "zh-TW" ? [
+        "跨部門多帳號集中採購與授權管理",
+        "客製化商業合約與 SLA 服務承諾",
+        "專屬 API 與私有資料庫直連整合",
+        "高規格商業資料安全與隱私審計",
+      ] : [
+        "Quản lý nhiều phòng ban",
+        "Phân quyền nâng cao",
+        "Ký hợp đồng SLA",
+        "Tích hợp hệ thống nội bộ",
+      ],
+    },
+  ];
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -106,7 +118,7 @@ export default function AccountPlans() {
   };
 
   const handleEnterpriseClick = () => {
-    toast.info("Gói doanh nghiệp đang được phát triển.");
+    toast.info(language === "zh-TW" ? "企業方案籌備中，敬請期待。" : "Gói doanh nghiệp đang được phát triển.");
   };
 
   return (
@@ -125,17 +137,18 @@ export default function AccountPlans() {
           custom={0}
         >
           <span className="inline-flex items-center px-4 py-1 mb-4 rounded-full border border-purple-500/30 bg-purple-500/10 text-xs md:text-sm text-purple-200 uppercase tracking-[0.15em]">
-            Chọn loại tài khoản
+            {language === "zh-TW" ? "選擇會員方案" : "Chọn loại tài khoản"}
           </span>
           <h2 className="text-4xl md:text-5xl font-bold mb-4">
-            Đăng ký{" "}
+            {language === "zh-TW" ? "會員權益與" : "Đăng ký"}{" "}
             <span className="bg-gradient-to-r from-purple-400 via-pink-400 to-blue-400 text-transparent bg-clip-text">
-              Account
+              {language === "zh-TW" ? "方案說明" : "Account"}
             </span>
           </h2>
           <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto">
-            Mỗi loại tài khoản có quyền lợi khác nhau, phù hợp cho từng nhu cầu
-            của người mua, người bán và doanh nghiệp.
+            {language === "zh-TW"
+              ? "我們為買家、個人賣家與企業團隊提供彈性且專屬的資料交易與管理權益。"
+              : "Mỗi loại tài khoản có quyền lợi khác nhau, phù hợp cho từng nhu cầu của người mua, người bán và doanh nghiệp."}
           </p>
         </motion.div>
 

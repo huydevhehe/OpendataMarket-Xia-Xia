@@ -126,7 +126,7 @@ export default function AdminDepositPage() {
                     <span className="text-sm font-normal text-gray-400 ml-2">({req.wallet.user.email})</span>
                   </p>
                   <div className="flex items-center gap-4 text-sm">
-                    <p className="text-emerald-400 font-mono font-bold">+{req.amount.toLocaleString("vi-VN")} VND</p>
+                    <p className="text-emerald-400 font-mono font-bold">+NT$ {req.amount.toLocaleString("zh-TW")} 元</p>
                     <span className="text-gray-600">|</span>
                     <p className="text-gray-400 flex items-center gap-1">
                       <Clock3 className="w-3 h-3" />

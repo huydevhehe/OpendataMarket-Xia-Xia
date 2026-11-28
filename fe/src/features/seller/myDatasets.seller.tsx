@@ -174,7 +174,7 @@ export default function SellerMyDatasets() {
                                 <div className="flex justify-between items-center text-base font-medium pt-2 border-t border-slate-800">
                                     <span className="text-green-400 flex items-center gap-1.5 font-bold">
                                         <DollarSign className="h-5 w-5 text-green-500" />
-                                        {d.price_vnd?.toLocaleString()} VND
+                                        NT$ {d.price_vnd?.toLocaleString()} 元
                                     </span>
                                     <span className="text-green-400 flex items-center gap-1.5 font-bold">
                                         <HandCoins className="h-5 w-5 text-green-500" />
@@ -292,11 +292,11 @@ export default function SellerMyDatasets() {
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-slate-400 text-sm font-medium mb-1">Giá (VND)</label>
+                                    <label className="block text-slate-400 text-sm font-medium mb-1">價格 / Giá (NT$)</label>
                                     <div className="relative">
                                         <Input
                                             type="number"
-                                            placeholder="Giá VND"
+                                            placeholder="NT$ 價格"
                                             value={editingDataset.price_vnd || 0}
                                             className="pl-10 bg-slate-900 border-slate-700 text-white placeholder:text-slate-500 rounded-lg focus:ring-2 focus:ring-purple-600 focus:border-transparent"
                                             onChange={(e) =>

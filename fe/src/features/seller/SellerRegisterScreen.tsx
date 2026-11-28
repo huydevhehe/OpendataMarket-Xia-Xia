@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { useUserProfile } from "@/hooks/user/useUser";
+import { useLanguage } from "@/context/LanguageContext";
 
 type SellerFormState = {
   full_name: string;
@@ -22,6 +23,7 @@ type SellerFormState = {
 
 export default function SellerRegisterScreen() {
   const router = useRouter();
+  const { t, language } = useLanguage();
 
   // giống profile: lấy token từ localStorage
   const [isClient, setIsClient] = useState(false);
@@ -55,10 +57,10 @@ export default function SellerRegisterScreen() {
   useEffect(() => {
     if (!isClient) return;
     if (!token) {
-      toast.error("Bạn cần đăng nhập trước khi đăng ký Seller.");
-      router.push("/login"); // nếu route login khác thì sửa lại
+      toast.error(language === "zh-TW" ? "請先登入後再申請成為賣家。" : "Bạn cần đăng nhập trước khi đăng ký Seller.");
+      router.push("/login");
     }
-  }, [isClient, token, router]);
+  }, [isClient, token, router, language]);
 
   // Prefill dữ liệu từ profile khi đã load xong
   useEffect(() => {
@@ -87,86 +89,116 @@ export default function SellerRegisterScreen() {
       setForm((prev) => ({ ...prev, [field]: file }));
     };
 
- const handleSubmit = async (e: React.FormEvent) => {
-  e.preventDefault();
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
 
-  if (!profile) {
-    return toast.error("Không tìm thấy thông tin người dùng.");
-  }
-
-  if (!token) {
-    toast.error("Bạn cần đăng nhập trước khi đăng ký Seller.");
-    return router.push("/login");
-  }
-
-  if (!form.full_name || !form.id_number || !form.front_image || !form.back_image) {
-    return toast.error(
-      "Vui lòng nhập đầy đủ họ tên, số CCCD và tải lên cả 2 ảnh mặt trước / mặt sau."
-    );
-  }
-
-  if (!profile.bank_name || !profile.bank_user_name || !profile.bank_account) {
-    return toast.error(
-      "Vui lòng cập nhật đầy đủ thông tin ngân hàng trong trang Hồ sơ trước khi đăng ký Seller."
-    );
-  }
-
-  try {
-    setIsSubmitting(true);
-
-    // 1️⃣ Upload ảnh lên backend để lấy URL
-    const fileForm = new FormData();
-    fileForm.append("front_image", form.front_image);
-    fileForm.append("back_image", form.back_image);
-
-    const uploadRes = await fetch("http://localhost:3001/seller-upload/images", {
-      method: "POST",
-      body: fileForm, // KHÔNG set Content-Type, browser tự set
-    });
-
-    const uploadData = await uploadRes.json();
-    if (!uploadRes.ok) {
-      throw new Error(uploadData.message || "Không thể upload ảnh CCCD.");
+    if (!profile) {
+      return toast.error(language === "zh-TW" ? "找不到用戶資訊。" : "Không tìm thấy thông tin người dùng.");
     }
 
-    const frontImageUrl = uploadData.front_image_url;
-    const backImageUrl = uploadData.back_image_url;
-
-    // 2️⃣ Gửi request Seller kèm URL ảnh thật
-    const res = await fetch("http://localhost:3001/seller/verification", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        full_name: form.full_name,
-        phone_number: form.phone,
-        id_number: form.id_number,
-        bank_name: profile.bank_name,
-        bank_user_name: profile.bank_user_name,
-        bank_account: profile.bank_account,
-        shop_description: form.shop_description,
-        front_image_url: frontImageUrl,
-        back_image_url: backImageUrl,
-      }),
-    });
-
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.message || "Không thể gửi yêu cầu Seller.");
+    if (!token) {
+      toast.error(language === "zh-TW" ? "請先登入後再申請成為賣家。" : "Bạn cần đăng nhập trước khi đăng ký Seller.");
+      return router.push("/login");
     }
 
-    toast.success("Đã gửi yêu cầu Seller, đang chờ admin xét duyệt.");
-    router.push("/profile");
-  } catch (err: any) {
-    console.error(err);
-    toast.error(err.message || "Lỗi khi gửi yêu cầu Seller.");
-  } finally {
-    setIsSubmitting(false);
-  }
-};
+    const trimmedId = form.id_number.trim().toUpperCase();
+    if (!form.full_name || !trimmedId || !form.front_image || !form.back_image) {
+      return toast.error(
+        language === "zh-TW"
+          ? "請完整填寫姓名、身分證字號/居留證號並上傳正反面證件照片。"
+          : "Vui lòng nhập đầy đủ họ tên, số Thẻ căn cước/Cư trú và tải lên cả 2 ảnh mặt trước / mặt sau."
+      );
+    }
 
+    // Kiểm tra định dạng Thẻ căn cước Đài Loan (身分證) hoặc Thẻ cư trú (居留證 ARC): 1 chữ in hoa + 9 số
+    const taiwanIdPattern = /^[A-Z][0-9]{9}$/;
+    if (!taiwanIdPattern.test(trimmedId)) {
+      return toast.error(
+        language === "zh-TW"
+          ? "身分證字號或居留證號格式錯誤 (需為1碼大寫英文字母 + 9碼數字，例如：A123456789)。"
+          : "Định dạng Thẻ căn cước/Cư trú không hợp lệ (cần 1 chữ cái in hoa + 9 chữ số, VD: A123456789)."
+      );
+    }
+
+    // Kiểm tra số điện thoại Đài Loan nếu có nhập (09xxxxxxxx)
+    if (form.phone && form.phone.trim()) {
+      const taiwanPhonePattern = /^09\d{8}$/;
+      if (!taiwanPhonePattern.test(form.phone.trim().replace(/\D/g, ""))) {
+        return toast.error(
+          language === "zh-TW"
+            ? "聯絡手機號碼格式不符 (需為台灣門號 09 開頭之10碼數字，例如：0912345678)。"
+            : "Số điện thoại không hợp lệ (phải là số di động Đài Loan 10 số bắt đầu bằng 09, VD: 0912345678)."
+        );
+      }
+    }
+
+    if (!profile.bank_name || !profile.bank_user_name || !profile.bank_account) {
+      return toast.error(
+        language === "zh-TW"
+          ? "請先於「個人檔案」頁面完善您的台灣銀行帳號資訊後再申請賣家。"
+          : "Vui lòng cập nhật đầy đủ thông tin ngân hàng trong trang Hồ sơ trước khi đăng ký Seller."
+      );
+    }
+
+    try {
+      setIsSubmitting(true);
+
+      // 1️⃣ Upload ảnh lên backend để lấy URL
+      const fileForm = new FormData();
+      fileForm.append("front_image", form.front_image);
+      fileForm.append("back_image", form.back_image);
+
+      const uploadRes = await fetch("http://localhost:3001/seller-upload/images", {
+        method: "POST",
+        body: fileForm,
+      });
+
+      const uploadData = await uploadRes.json();
+      if (!uploadRes.ok) {
+        throw new Error(uploadData.message || (language === "zh-TW" ? "證件照片上傳失敗。" : "Không thể upload ảnh證件."));
+      }
+
+      const frontImageUrl = uploadData.front_image_url;
+      const backImageUrl = uploadData.back_image_url;
+
+      // 2️⃣ Gửi request Seller kèm URL ảnh thật
+      const res = await fetch("http://localhost:3001/seller/verification", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          full_name: form.full_name,
+          phone_number: form.phone,
+          id_number: trimmedId,
+          bank_name: profile.bank_name,
+          bank_user_name: profile.bank_user_name,
+          bank_account: profile.bank_account,
+          shop_description: form.shop_description,
+          front_image_url: frontImageUrl,
+          back_image_url: backImageUrl,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || (language === "zh-TW" ? "無法送出賣家申請。" : "Không thể gửi yêu cầu Seller."));
+      }
+
+      toast.success(
+        language === "zh-TW"
+          ? "賣家申請已送出！AI 智慧初審與管理員正在審核中。"
+          : "Đã gửi yêu cầu Seller, đang chờ AI và admin xét duyệt."
+      );
+      router.push("/profile");
+    } catch (err: any) {
+      console.error(err);
+      toast.error(err.message || (language === "zh-TW" ? "送出賣家申請時發生錯誤。" : "Lỗi khi gửi yêu cầu Seller."));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   // loading giống profile
   if (!isClient || isLoading) {
@@ -189,7 +221,7 @@ export default function SellerRegisterScreen() {
   if (!profile) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-[#0f0c29] via-[#302b63] to-[#24243e] flex items-center justify-center text-white">
-        Không tìm thấy thông tin người dùng.
+        {language === "zh-TW" ? "找不到用戶資訊。" : "Không tìm thấy thông tin người dùng."}
       </div>
     );
   }
@@ -200,13 +232,13 @@ export default function SellerRegisterScreen() {
         {/* Header */}
         <div className="mb-8 text-center">
           <h1 className="text-3xl md:text-4xl font-bold mb-2">
-            Đăng ký{" "}
+            {language === "zh-TW" ? "申請成為" : "Đăng ký"}{" "}
             <span className="bg-gradient-to-r from-purple-400 via-pink-400 to-blue-400 text-transparent bg-clip-text">
-              Seller account
+              {language === "zh-TW" ? "認證賣家 (Seller)" : "Seller account"}
             </span>
           </h1>
           <p className="text-sm md:text-base text-gray-300">
-            Hoàn tất thông tin bên dưới để gửi yêu cầu trở thành người bán dataset trên OpenDataMarket.
+            {t.seller.registerDesc}
           </p>
         </div>
 
@@ -214,28 +246,30 @@ export default function SellerRegisterScreen() {
         <form onSubmit={handleSubmit} className="space-y-8">
           {/* Nhóm 1: thông tin cá nhân */}
           <div>
-            <h2 className="text-lg font-semibold mb-3">Thông tin cá nhân</h2>
+            <h2 className="text-lg font-semibold mb-3">
+              {language === "zh-TW" ? "基本身分資訊" : "Thông tin cá nhân"}
+            </h2>
             <div className="grid md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm mb-1">Họ và tên</label>
+                <label className="block text-sm mb-1">{t.seller.fullName}</label>
                 <Input
-                  placeholder="VD: Nguyễn Văn A"
+                  placeholder={language === "zh-TW" ? "例如：陳大明" : "VD: Nguyễn Văn A"}
                   value={form.full_name}
                   onChange={handleChange("full_name")}
                 />
               </div>
               <div>
-                <label className="block text-sm mb-1">Số điện thoại</label>
+                <label className="block text-sm mb-1">{t.seller.phone}</label>
                 <Input
-                  placeholder="VD: 0909xxx..."
+                  placeholder={t.seller.phonePlaceholder}
                   value={form.phone}
                   onChange={handleChange("phone")}
                 />
               </div>
-              <div>
-                <label className="block text-sm mb-1">Số CCCD / CMND</label>
+              <div className="md:col-span-2">
+                <label className="block text-sm mb-1">{t.seller.idType}</label>
                 <Input
-                  placeholder="VD: 0790xxxxxxx"
+                  placeholder={t.seller.idPlaceholder}
                   value={form.id_number}
                   onChange={handleChange("id_number")}
                 />
@@ -245,16 +279,19 @@ export default function SellerRegisterScreen() {
 
           {/* Nhóm 2: thanh toán – lấy từ profile & disable */}
           <div>
-            <h2 className="text-lg font-semibold mb-3">Thông tin thanh toán</h2>
+            <h2 className="text-lg font-semibold mb-3">
+              {language === "zh-TW" ? "撥款銀行帳戶資訊" : "Thông tin thanh toán"}
+            </h2>
             <p className="text-xs text-gray-400 mb-2">
-              Các thông tin dưới đây được lấy từ hồ sơ cá nhân. Nếu cần thay đổi, hãy chỉnh sửa tại trang{" "}
-              <span className="font-semibold">Hồ sơ</span>.
+              {language === "zh-TW"
+                ? "撥款帳戶資料連動自您的個人檔案。如需更新請至「個人檔案」頁面修改。"
+                : "Thông tin dưới đây được lấy từ hồ sơ cá nhân. Nếu cần thay đổi, hãy chỉnh sửa tại trang Hồ sơ."}
             </p>
             <div className="grid md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm mb-1">Tên ngân hàng</label>
+                <label className="block text-sm mb-1">{t.seller.bankSelect}</label>
                 <Input
-                  placeholder="VD: MB Bank, Vietcombank..."
+                  placeholder="004 臺灣銀行"
                   value={form.bank_name}
                   onChange={handleChange("bank_name")}
                   disabled
@@ -262,9 +299,9 @@ export default function SellerRegisterScreen() {
                 />
               </div>
               <div>
-                <label className="block text-sm mb-1">Chủ tài khoản</label>
+                <label className="block text-sm mb-1">{t.seller.bankUserName}</label>
                 <Input
-                  placeholder="Tên in trên tài khoản"
+                  placeholder={t.seller.fullName}
                   value={form.bank_owner}
                   onChange={handleChange("bank_owner")}
                   disabled
@@ -272,9 +309,9 @@ export default function SellerRegisterScreen() {
                 />
               </div>
               <div className="md:col-span-2">
-                <label className="block text-sm mb-1">Số tài khoản</label>
+                <label className="block text-sm mb-1">{t.seller.bankAccount}</label>
                 <Input
-                  placeholder="Nhập số tài khoản ngân hàng"
+                  placeholder="004-xxxx-xxxxxx"
                   value={form.bank_account}
                   onChange={handleChange("bank_account")}
                   disabled
@@ -286,12 +323,14 @@ export default function SellerRegisterScreen() {
 
           {/* Nhóm 3: mô tả gian hàng */}
           <div>
-            <h2 className="text-lg font-semibold mb-3">Mô tả gian hàng</h2>
+            <h2 className="text-lg font-semibold mb-3">
+              {language === "zh-TW" ? "賣家專營領域與簡介" : "Mô tả gian hàng"}
+            </h2>
             <div className="space-y-3">
               <div>
-                <label className="block text-sm mb-1">Mô tả ngắn</label>
+                <label className="block text-sm mb-1">{t.seller.shopDesc}</label>
                 <Textarea
-                  placeholder="Mô tả ngắn về loại dataset bạn sẽ bán..."
+                  placeholder={language === "zh-TW" ? "簡述您預計刊登銷售的資料領域 (例如：金融行情、自然語言、台灣氣象等)..." : "Mô tả ngắn về loại dataset bạn sẽ bán..."}
                   value={form.shop_description}
                   onChange={handleChange("shop_description")}
                   className="min-h-[80px]"
@@ -300,20 +339,21 @@ export default function SellerRegisterScreen() {
             </div>
           </div>
 
-          {/* Nhóm 4: CCCD */}
+          {/* Nhóm 4: Giấy tờ tùy thân Đài Loan */}
           <div>
-            <h2 className="text-lg font-semibold mb-3">Xác minh CCCD / CMND</h2>
+            <h2 className="text-lg font-semibold mb-3">
+              {language === "zh-TW" ? "上傳身分證 / 居留證照片" : "Xác minh Giấy tờ tùy thân"}
+            </h2>
             <p className="text-sm text-gray-300 mb-3">
-              Vui lòng tải lên ảnh rõ nét, không bị chói sáng, thấy đủ 4 góc. Thông tin này sẽ được dùng để
-              xác minh danh tính và gửi cho AI phân tích hỗ trợ admin xét duyệt.
+              {t.seller.uploadNotice}
             </p>
             <div className="grid md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm mb-1">Ảnh mặt trước</label>
+                <label className="block text-sm mb-1">{t.seller.idFrontImage}</label>
                 <Input type="file" accept="image/*" onChange={handleFileChange("front_image")} />
               </div>
               <div>
-                <label className="block text-sm mb-1">Ảnh mặt sau</label>
+                <label className="block text-sm mb-1">{t.seller.idBackImage}</label>
                 <Input type="file" accept="image/*" onChange={handleFileChange("back_image")} />
               </div>
             </div>
@@ -323,14 +363,17 @@ export default function SellerRegisterScreen() {
           <div className="flex items-start gap-2 text-sm">
             <input type="checkbox" required className="mt-1" />
             <span>
-              Tôi cam kết các thông tin cung cấp là chính xác và đồng ý cho hệ thống sử dụng AI để hỗ trợ
-              xét duyệt tài khoản Seller của tôi.
+              {language === "zh-TW"
+                ? "本人保證上述填寫之所有個人及銀行資料皆屬實無訛，並同意平台使用 AI 智慧審核輔助系統驗證賣家身分。"
+                : "Tôi cam kết các thông tin cung cấp là chính xác và đồng ý cho hệ thống sử dụng AI để hỗ trợ xét duyệt tài khoản Seller của tôi."}
             </span>
           </div>
 
           <div className="flex justify-end">
             <Button type="submit" size="lg" disabled={isSubmitting}>
-              {isSubmitting ? "Đang gửi..." : "Gửi yêu cầu xét duyệt"}
+              {isSubmitting
+                ? (language === "zh-TW" ? "資料送出中..." : "Đang gửi...")
+                : t.seller.submitVerification}
             </Button>
           </div>
         </form>

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useUserProfile, useUpdateUserProfile } from "@/hooks/user/useUser";
 import { toast } from "sonner";
 import { User } from "@/types";
+import { useLanguage } from "@/context/LanguageContext";
 
 // 🧩 layout chung (giống trang home)
 import Background from "@/components/background";
@@ -11,6 +12,7 @@ import Navbar from "@/components/navBar";
 import Footer from "@/components/footer";
 
 export default function ProfilePage() {
+  const { t, language } = useLanguage();
   const [isClient, setIsClient] = useState(false);
   const [token, setToken] = useState<string | null>(null);
 
@@ -79,12 +81,22 @@ export default function ProfilePage() {
   const handleSave = async () => {
     try {
       await updateMutation.mutateAsync(form);
-      toast.success("Cập nhật thành công!");
+      toast.success(language === "zh-TW" ? "個人檔案更新成功！" : "Cập nhật thành công!");
       setIsEditing(false);
     } catch {
-      toast.error("Không thể cập nhật thông tin");
+      toast.error(language === "zh-TW" ? "無法更新個人檔案資料" : "Không thể cập nhật thông tin");
     }
   };
+
+  const fields = [
+    { key: "full_name", label: t.auth.fullName },
+    { key: "email", label: t.auth.email, disabled: true },
+    { key: "phone_number", label: t.auth.phone },
+    { key: "wallet_address", label: t.auth.walletAddress, disabled: true },
+    { key: "bank_name", label: t.auth.bankName },
+    { key: "bank_user_name", label: t.auth.bankUserName },
+    { key: "bank_account", label: t.auth.bankAccount },
+  ];
 
   // ✅ Loading state (Skeleton)
   if (!isClient || isLoading) {
@@ -128,13 +140,13 @@ export default function ProfilePage() {
               <h2 className="text-2xl font-semibold mt-4">
                 {profile.full_name ||
                   profile.email?.split("@")[0] ||
-                  "Người dùng"}
+                  (language === "zh-TW" ? "用戶" : "Người dùng")}
               </h2>
 
               <p className="text-sm text-gray-400">
-                Vai trò:{" "}
+                {language === "zh-TW" ? "身分角色: " : "Vai trò: "}
                 <span className="uppercase text-purple-400 font-semibold">
-                  {profile.role?.toUpperCase() || "CHƯA XÁC ĐỊNH"}
+                  {profile.role?.toUpperCase() || (language === "zh-TW" ? "一般會員" : "CHƯA XÁC ĐỊNH")}
                 </span>
               </p>
             </div>
@@ -143,12 +155,16 @@ export default function ProfilePage() {
             <div className="mb-6">
               {sellerStatus === "NONE" && (
                 <div className="rounded-xl border border-slate-600/60 bg-black/50 px-4 py-3 text-sm text-gray-200 flex items-center justify-between">
-                  <span>Bạn chưa đăng ký trở thành Seller.</span>
+                  <span>
+                    {language === "zh-TW"
+                      ? "您尚未開通認證賣家資格。"
+                      : "Bạn chưa đăng ký trở thành Seller."}
+                  </span>
                   <button
                     onClick={() => (window.location.href = "/seller/register")}
                     className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-xs font-semibold text-white"
                   >
-                    Đăng ký Seller
+                    {language === "zh-TW" ? "申請成為賣家" : "Đăng ký Seller"}
                   </button>
                 </div>
               )}
@@ -156,10 +172,18 @@ export default function ProfilePage() {
               {sellerStatus === "PENDING" && (
                 <div className="rounded-xl border border-yellow-500/50 bg-yellow-500/10 px-4 py-3 text-sm text-yellow-100">
                   <p>
-                    Bạn đã gửi yêu cầu đăng ký{" "}
-                    <span className="font-semibold">tài khoản Seller</span>. Yêu
-                    cầu hiện đang{" "}
-                    <span className="font-semibold">chờ admin xét duyệt</span>.
+                    {language === "zh-TW" ? (
+                      <>
+                        您已送出<span className="font-semibold">賣家身分審查申請</span>。目前系統與管理員正在
+                        <span className="font-semibold">進行智慧檢核比對中</span>。
+                      </>
+                    ) : (
+                      <>
+                        Bạn đã gửi yêu cầu đăng ký{" "}
+                        <span className="font-semibold">tài khoản Seller</span>. Yêu cầu hiện đang{" "}
+                        <span className="font-semibold">chờ AI và admin xét duyệt</span>.
+                      </>
+                    )}
                   </p>
                 </div>
               )}
@@ -167,11 +191,16 @@ export default function ProfilePage() {
               {sellerStatus === "APPROVED" && (
                 <div className="rounded-xl border border-emerald-500/60 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-100">
                   <p>
-                    Tài khoản của bạn đã được{" "}
-                    <span className="font-semibold">
-                      xác thực trở thành Seller
-                    </span>
-                    . Bạn có thể bắt đầu đăng và quản lý dataset.
+                    {language === "zh-TW" ? (
+                      <>
+                        恭喜！您的帳號已<span className="font-semibold">通過賣家身分認證</span>。您現在可以開始刊登並管理您的資料集。
+                      </>
+                    ) : (
+                      <>
+                        Tài khoản của bạn đã được{" "}
+                        <span className="font-semibold">xác thực trở thành Seller</span>. Bạn có thể bắt đầu đăng và quản lý dataset.
+                      </>
+                    )}
                   </p>
                 </div>
               )}
@@ -179,12 +208,19 @@ export default function ProfilePage() {
               {sellerStatus === "REJECTED" && (
                 <div className="rounded-xl border border-red-500/60 bg-red-500/10 px-4 py-3 text-sm text-red-100 space-y-2">
                   <p>
-                    Yêu cầu đăng ký Seller của bạn đã{" "}
-                    <span className="font-semibold">bị từ chối</span>.
+                    {language === "zh-TW" ? (
+                      <>
+                        您的賣家認證申請<span className="font-semibold">未通過審核</span>。
+                      </>
+                    ) : (
+                      <>
+                        Yêu cầu đăng ký Seller của bạn đã <span className="font-semibold">bị từ chối</span>.
+                      </>
+                    )}
                   </p>
                   {sellerAdminNote && (
                     <p className="text-xs">
-                      <span className="font-semibold">Lý do:</span>{" "}
+                      <span className="font-semibold">{language === "zh-TW" ? "審核備註：" : "Lý do:"}</span>{" "}
                       {sellerAdminNote}
                     </p>
                   )}
@@ -192,7 +228,7 @@ export default function ProfilePage() {
                     onClick={() => (window.location.href = "/seller/register")}
                     className="mt-1 inline-flex px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-xs font-semibold text-white"
                   >
-                    Đăng ký xét duyệt lại
+                    {language === "zh-TW" ? "重新送出申請" : "Đăng ký xét duyệt lại"}
                   </button>
                 </div>
               )}
@@ -219,15 +255,23 @@ export default function ProfilePage() {
               })}
             </div>
 
-            {/* Dates */}
+            {/* Dates (Asia/Taipei) */}
             <div className="text-sm text-gray-500 mt-6 space-y-1">
               <p>
-                Ngày tạo:{" "}
-                {new Date(profile.created_at).toLocaleString("vi-VN")}
+                {language === "zh-TW" ? "建立日期：" : "Ngày tạo: "}
+                {new Intl.DateTimeFormat(language === "zh-TW" ? "zh-TW" : "vi-VN", {
+                  timeZone: "Asia/Taipei",
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                }).format(new Date(profile.created_at))}
               </p>
               <p>
-                Cập nhật:{" "}
-                {new Date(profile.updated_at).toLocaleString("vi-VN")}
+                {language === "zh-TW" ? "最後更新：" : "Cập nhật: "}
+                {new Intl.DateTimeFormat(language === "zh-TW" ? "zh-TW" : "vi-VN", {
+                  timeZone: "Asia/Taipei",
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                }).format(new Date(profile.updated_at))}
               </p>
             </div>
 
@@ -238,7 +282,7 @@ export default function ProfilePage() {
                   onClick={() => setIsEditing(true)}
                   className="px-5 py-2 bg-purple-600 hover:bg-purple-700 rounded-lg font-semibold transition"
                 >
-                  Chỉnh sửa
+                  {t.auth.editProfile}
                 </button>
               ) : (
                 <>
@@ -251,7 +295,9 @@ export default function ProfilePage() {
                     }`}
                     disabled={updateMutation.isPending}
                   >
-                    {updateMutation.isPending ? "Đang lưu..." : "Lưu"}
+                    {updateMutation.isPending
+                      ? (language === "zh-TW" ? "儲存中..." : "Đang lưu...")
+                      : t.auth.saveChanges}
                   </button>
                   <button
                     onClick={() => {
@@ -260,7 +306,13 @@ export default function ProfilePage() {
                     }}
                     className="px-5 py-2 bg-gray-500 hover:bg-gray-600 rounded-lg font-semibold transition"
                   >
-                    Hủy
+                    {t.common.cancel}
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </main>
                   </button>
                 </>
               )}
@@ -319,14 +371,3 @@ function ProfileSkeleton() {
     </div>
   );
 }
-
-// 🧠 Cấu hình các field
-const fields = [
-  { key: "full_name", label: "Họ và tên" },
-  { key: "email", label: "Email", disabled: true },
-  { key: "phone_number", label: "Số điện thoại" },
-  { key: "wallet_address", label: "Địa chỉ ví", disabled: true },
-  { key: "bank_name", label: "Tên ngân hàng" },
-  { key: "bank_user_name", label: "Chủ tài khoản" },
-  { key: "bank_account", label: "Số tài khoản" },
-];

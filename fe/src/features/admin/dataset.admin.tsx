@@ -133,7 +133,7 @@ export default function AdminDatasetPage() {
                                     <TableHead className="text-gray-400">#</TableHead>
                                     <TableHead className="text-sky-400">Tiêu đề Dataset</TableHead>
                                     <TableHead className="text-gray-400">Người bán</TableHead>
-                                    <TableHead className="text-right text-gray-400">Giá (VNĐ)</TableHead>
+                                    <TableHead className="text-right text-gray-400">價格 (NT$)</TableHead>
                                     <TableHead className="text-center text-gray-400">Trạng thái</TableHead>
                                     <TableHead className="text-center text-gray-400">Hành động</TableHead>
                                 </TableRow>
@@ -226,7 +226,7 @@ export default function AdminDatasetPage() {
                         <div className="space-y-3 mt-3">
                             <p><span className="text-gray-400">Tiêu đề: </span>{selectedDataset.title}</p>
                             <p><span className="text-gray-400">Mô tả: </span>{selectedDataset.description || "Không có"}</p>
-                            <p><span className="text-gray-400">Giá (VNĐ): </span>{selectedDataset.price_vnd?.toLocaleString()}</p>
+                            <p><span className="text-gray-400">價格 / Giá (NT$): </span>NT$ {selectedDataset.price_vnd?.toLocaleString()} 元</p>
                             <p><span className="text-gray-400">Người bán: </span>{selectedDataset.seller?.full_name || "N/A"}</p>
                             {selectedDataset.seller?.email && (
                                 <p><span className="text-gray-400">Email: </span>{selectedDataset.seller.email}</p>

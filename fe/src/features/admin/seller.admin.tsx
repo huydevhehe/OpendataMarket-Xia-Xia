@@ -191,7 +191,7 @@ console.log("Seller items:", items);
                 <div className="grid md:grid-cols-3 gap-3 text-sm text-gray-200 mb-3">
                   <div className="space-y-0.5">
                     <p>📞 {item.phone_number || "Không có"}</p>
-                    <p>CCCD: {item.id_number}</p>
+                    <p>身分證/居留證: {item.id_number}</p>
                   </div>
                   <div className="space-y-0.5">
                     <p>🏦 {item.bank_name}</p>

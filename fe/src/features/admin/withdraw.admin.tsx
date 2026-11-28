@@ -170,9 +170,9 @@ export default function WithdrawAdminFeature() {
                   </Badge>
                 </div>
                 <p className="text-sm">
-                  Số tiền:{" "}
+                  提領金額 / Số tiền:{" "}
                   <span className="font-semibold">
-                    {w.amount.toLocaleString()} VND
+                    NT$ {w.amount.toLocaleString()} 元
                   </span>
                 </p>
                 {w.note && (

@@ -27,7 +27,8 @@ import {
 import { useDatasetPreview } from "@/hooks/dataset/useDatasetPreview";
 import { useParams } from "next/navigation";
 import { toast } from "sonner";
-import ChatWithSellerButton from "@/components/ChatWithSellerButton"; // ✅ Thêm import này
+import ChatWithSellerButton from "@/components/ChatWithSellerButton";
+import { useLanguage } from "@/context/LanguageContext";
 
 export default function DatasetOverview({ dataset }: { dataset: Dataset }) {
     const [activeTab, setActiveTab] = useState<"info" | "preview" | "license">("info");
@@ -272,11 +273,11 @@ export default function DatasetOverview({ dataset }: { dataset: Dataset }) {
                 >
                     {dataset.price_vnd === 0 && dataset.price_eth === 0 ? (
                         <>
-                            <Download className="w-4 h-4" /> Tải miễn phí
+                            <Download className="w-4 h-4" /> 免費下載 (Free Download)
                         </>
                     ) : dataset.price_vnd && dataset.price_vnd > 0 ? (
                         <>
-                            <DollarSign className="w-4 h-4" /> {dataset.price_vnd.toLocaleString()} VNĐ
+                            <DollarSign className="w-4 h-4" /> NT$ {dataset.price_vnd.toLocaleString("zh-TW")} 元
                         </>
                     ) : dataset.price_eth && dataset.price_eth > 0 ? (
                         <>
@@ -284,7 +285,7 @@ export default function DatasetOverview({ dataset }: { dataset: Dataset }) {
                         </>
                     ) : (
                         <>
-                            <Download className="w-4 h-4" /> Không khả dụng
+                            <Download className="w-4 h-4" /> 暫無報價
                         </>
                     )}
                 </Button>

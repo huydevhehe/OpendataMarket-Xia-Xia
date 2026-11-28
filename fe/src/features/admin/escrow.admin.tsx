@@ -113,7 +113,7 @@ export default function EscrowAdminPage() {
   };
 
   const formatMoney = (amount: number) =>
-    amount.toLocaleString("vi-VN") + " VND";
+    "NT$ " + amount.toLocaleString("zh-TW") + " 元";
 
   const statusBadge = (status: EscrowStatus) => {
     switch (status) {

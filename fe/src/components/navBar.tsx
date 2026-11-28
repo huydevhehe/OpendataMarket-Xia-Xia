@@ -16,7 +16,8 @@ import {
   Mail,
   Info,
   Shield, // icon cho Admin Panel
-    Wallet,
+  Wallet,
+  Globe,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,6 +32,7 @@ import { useUserProfile } from "@/hooks/user/useUser";
 import ChatDropdown from "@/app/chat/components/ChatDropdown";
 import FloatingChatWidget from "@/app/chat/components/FloatingChatWidget";
 import { decodeToken } from "@/lib/decodeToken";
+import { useLanguage } from "@/context/LanguageContext";
 
 /* ====== UI/EFFECT TỪ NAVBAR MỚI ====== */
 import { motion } from "framer-motion";
@@ -129,16 +131,18 @@ export default function Navbar() {
     window.location.reload();
   };
 
+  const { locale, toggleLocale, t } = useLanguage();
+
   const handleSelectConversation = (c: Conversation) => {
     setActiveConversation(c);
     setIsChatOpen(true);
   };
 
   const navItems = [
-    { href: "/home", label: "Trang chủ", icon: Home },
-    { href: "/marketplace", label: "Marketplace", icon: Store },
-    { href: "/contact", label: "Liên hệ", icon: Mail },
-    { href: "/about", label: "About Us", icon: Info },
+    { href: "/home", label: t("nav.home"), icon: Home },
+    { href: "/marketplace", label: t("nav.marketplace"), icon: Store },
+    { href: "/contact", label: t("nav.contact"), icon: Mail },
+    { href: "/about", label: t("nav.about"), icon: Info },
   ];
 
   /* ====== VIEW: GIAO DIỆN/HIỆU ỨNG MỚI + CHỨC NĂNG CŨ ====== */
@@ -189,6 +193,16 @@ export default function Navbar() {
 
           {/* Actions / Account */}
           <div className="hidden md:flex items-center gap-3">
+            {/* 🌐 Language Switcher Button */}
+            <button
+              onClick={toggleLocale}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-purple-500/40 bg-purple-950/50 hover:bg-purple-900/60 text-xs font-semibold text-purple-200 transition-all shadow-sm hover:scale-105"
+              title="切換語言 / Đổi ngôn ngữ"
+            >
+              <Globe className="w-3.5 h-3.5 text-purple-400" />
+              <span>{locale === "zh-TW" ? "🇹🇼 繁體中文" : "🇻🇳 Tiếng Việt"}</span>
+            </button>
+
             {!token ? (
               <>
                 <Link href="/login">
@@ -196,19 +210,19 @@ export default function Navbar() {
                     variant="outline"
                     className="border-purple-500 text-purple-400 hover:bg-purple-500/10"
                   >
-                    Đăng nhập
+                    {t("nav.login")}
                   </Button>
                 </Link>
                 <Link href="/register">
                   <Button className="bg-gradient-to-r from-purple-500 to-green-500 text-white hover:shadow-lg">
-                    Đăng ký
+                    {t("nav.register")}
                   </Button>
                 </Link>
               </>
             ) : isLoading ? (
               <div className="flex items-center gap-2 text-gray-300">
                 <User className="text-purple-400 animate-pulse" size={20} />
-                <span className="animate-pulse">Đang tải...</span>
+                <span className="animate-pulse">{t("nav.loading")}</span>
               </div>
             ) : (
               <DropdownMenu>
@@ -216,7 +230,7 @@ export default function Navbar() {
                   <Button variant="ghost" className="flex items-center gap-2">
                     <UserCircle className="text-green-500" size={22} />
                     <span className="text-gray-200 font-semibold">
-                      {user?.full_name || "Người dùng"}
+                      {user?.full_name || t("nav.user")}
                     </span>
                   </Button>
                 </DropdownMenuTrigger>
@@ -225,9 +239,9 @@ export default function Navbar() {
                   className="w-56 bg-slate-900 border border-gray-700 shadow-xl p-1"
                 >
                   <DropdownMenuLabel className="text-gray-400 p-2">
-                    Xin chào,{" "}
+                    {t("nav.greeting")}
                     <span className="text-purple-400 font-semibold">
-                      {user?.full_name || "Người dùng"}
+                      {user?.full_name || t("nav.user")}
                     </span>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator className="bg-gray-700 my-1" />
@@ -235,23 +249,25 @@ export default function Navbar() {
                   {/* Lịch sử giao dịch */}
                   <DropdownMenuItem asChild className="p-0">
                     <Link
-                      href="/history" // nếu route khác, chỉ cần đổi path này
+                      href="/history"
                       className="flex items-center gap-2 w-full p-2 text-gray-200 hover:bg-slate-800 rounded-md"
                     >
                       <History className="w-4 h-4 text-purple-500" />
-                      Lịch sử giao dịch
+                      {t("nav.history")}
                     </Link>
                   </DropdownMenuItem>
-{/* 💰 Ví của tôi */}
-<DropdownMenuItem asChild className="p-0">
-  <Link
-    href="/wallet"
-    className="flex items-center gap-2 w-full p-2 text-gray-200 hover:bg-slate-800 rounded-md"
-  >
-    <Wallet className="w-4 h-4 text-green-400" />
-    Ví & nạp tiền
-  </Link>
-</DropdownMenuItem>
+
+                  {/* 💰 Ví của tôi */}
+                  <DropdownMenuItem asChild className="p-0">
+                    <Link
+                      href="/wallet"
+                      className="flex items-center gap-2 w-full p-2 text-gray-200 hover:bg-slate-800 rounded-md"
+                    >
+                      <Wallet className="w-4 h-4 text-green-400" />
+                      {t("nav.wallet")}
+                    </Link>
+                  </DropdownMenuItem>
+
                   {/* Hồ sơ cá nhân */}
                   <DropdownMenuItem asChild className="p-0">
                     <Link
@@ -259,7 +275,7 @@ export default function Navbar() {
                       className="flex items-center gap-2 w-full p-2 text-gray-200 hover:bg-slate-800 rounded-md"
                     >
                       <UserCircle className="w-4 h-4 text-purple-500" />
-                      Hồ sơ cá nhân
+                      {t("nav.profile")}
                     </Link>
                   </DropdownMenuItem>
 
@@ -271,7 +287,7 @@ export default function Navbar() {
                         className="flex items-center gap-2 w-full p-2 text-gray-200 hover:bg-slate-800 rounded-md"
                       >
                         <Store className="w-4 h-4 text-purple-500" />
-                        Seller Panel
+                        {t("nav.sellerPanel")}
                       </Link>
                     </DropdownMenuItem>
                   )}
@@ -284,7 +300,7 @@ export default function Navbar() {
                         className="flex items-center gap-2 w-full p-2 text-gray-200 hover:bg-slate-800 rounded-md"
                       >
                         <Shield className="w-4 h-4 text-purple-500" />
-                        Admin Panel
+                        {t("nav.adminPanel")}
                       </Link>
                     </DropdownMenuItem>
                   )}
@@ -297,7 +313,7 @@ export default function Navbar() {
                     className="flex items-center gap-2 w-full p-2 text-red-500 hover:bg-red-900/30 rounded-md cursor-pointer"
                   >
                     <LogOut className="w-4 h-4" />
-                    Đăng xuất
+                    {t("nav.logout")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -320,41 +336,58 @@ export default function Navbar() {
         {isOpen && (
           <div className="absolute top-full left-0 w-full md:hidden bg-slate-950/95 backdrop-blur-md border-t border-white/10">
             <div className="mx-auto w-[90%] max-w-6xl py-3 space-y-2">
-              <MobileNavLink href="/home">Trang chủ</MobileNavLink>
-              <MobileNavLink href="/marketplace">Marketplace</MobileNavLink>
-              <MobileNavLink href="/contact">Liên hệ</MobileNavLink>
-              <MobileNavLink href="/about">About Us</MobileNavLink>
+              {/* Language Switcher on Mobile */}
+              <div className="pb-2 border-b border-gray-800 flex justify-between items-center">
+                <span className="text-xs text-gray-400">{t("nav.switchLang")}</span>
+                <button
+                  onClick={toggleLocale}
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-full border border-purple-500/40 bg-purple-950/50 text-xs font-semibold text-purple-200"
+                >
+                  <Globe className="w-3.5 h-3.5 text-purple-400" />
+                  <span>{locale === "zh-TW" ? "🇹🇼 繁體中文" : "🇻🇳 Tiếng Việt"}</span>
+                </button>
+              </div>
+
+              <MobileNavLink href="/home">{t("nav.home")}</MobileNavLink>
+              <MobileNavLink href="/marketplace">{t("nav.marketplace")}</MobileNavLink>
+              <MobileNavLink href="/contact">{t("nav.contact")}</MobileNavLink>
+              <MobileNavLink href="/about">{t("nav.about")}</MobileNavLink>
 
               {token && (
                 <div className="pt-2 space-y-1">
                   <p className="text-gray-300">
-                    Xin chào,{" "}
+                    {t("nav.greeting")}
                     <span className="text-purple-400 font-medium">
-                      {user?.full_name || "Người dùng"}
+                      {user?.full_name || t("nav.user")}
                     </span>
                   </p>
 
                   {/* Lịch sử giao dịch (mobile) */}
                   <MobileNavLink href="/history">
-                    📜 Lịch sử giao dịch
+                    📜 {t("nav.history")}
+                  </MobileNavLink>
+
+                  {/* Ví của tôi (mobile) */}
+                  <MobileNavLink href="/wallet">
+                    💰 {t("nav.wallet")}
                   </MobileNavLink>
 
                   {/* Hồ sơ cá nhân (mobile) */}
                   <MobileNavLink href="/profile">
-                    👤 Hồ sơ cá nhân
+                    👤 {t("nav.profile")}
                   </MobileNavLink>
 
                   {/* Seller Panel (mobile) */}
                   {isSeller && decodedToken?.user_id && (
                     <MobileNavLink href={`/seller/${decodedToken.user_id}`}>
-                      🛒 Seller Panel
+                      🛒 {t("nav.sellerPanel")}
                     </MobileNavLink>
                   )}
 
                   {/* Admin Panel (mobile) */}
                   {isAdmin && (
                     <MobileNavLink href="/admin">
-                      🛡 Admin Panel
+                      🛡 {t("nav.adminPanel")}
                     </MobileNavLink>
                   )}
 
@@ -362,7 +395,7 @@ export default function Navbar() {
                     onClick={handleLogout}
                     className="w-full text-left text-red-500 hover:text-red-400 mt-1"
                   >
-                    Đăng xuất
+                    {t("nav.logout")}
                   </button>
                 </div>
               )}
@@ -374,12 +407,12 @@ export default function Navbar() {
                       variant="outline"
                       className="w-full border-purple-500 text-purple-400 hover:bg-purple-500/10"
                     >
-                      Đăng nhập
+                      {t("nav.login")}
                     </Button>
                   </Link>
                   <Link href="/register" className="w-full">
                     <Button className="w-full bg-gradient-to-r from-purple-500 to-green-500 text-white hover:shadow-lg">
-                      Đăng ký
+                      {t("nav.register")}
                     </Button>
                   </Link>
                 </div>

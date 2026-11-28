@@ -27,10 +27,10 @@ export function DatasetCard({ dataset, onView, className }: DatasetCardProps) {
 
     const priceLabel =
         priceVnd > 0
-            ? `${priceVnd.toLocaleString()} VNĐ`
+            ? `NT$ ${priceVnd.toLocaleString()} 元`
             : priceEth > 0
                 ? `${priceEth} ETH`
-                : "Miễn phí";
+                : "免費 (Free)";
 
     const priceColor =
         priceVnd > 0 || priceEth > 0 ? "text-purple-300" : "text-green-400";

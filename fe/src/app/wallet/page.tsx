@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { useLanguage } from "@/context/LanguageContext";
 
 type WalletTxStatus = "PENDING" | "COMPLETED" | "FAILED";
 
@@ -64,10 +65,11 @@ const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
 
 export default function WalletPage() {
+  const { t } = useLanguage();
   const [data, setData] = useState<WalletResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [amount, setAmount] = useState<string>("50000");
+  const [amount, setAmount] = useState<string>("500");
   const [topupLoading, setTopupLoading] = useState(false);
 
   useEffect(() => {
@@ -82,7 +84,7 @@ export default function WalletPage() {
             : null;
 
         if (!token) {
-          setError("Bạn cần đăng nhập để xem ví.");
+          setError("請先登入帳號以查看錢包 / Vui lòng đăng nhập.");
           setLoading(false);
           return;
         }
@@ -99,7 +101,7 @@ export default function WalletPage() {
         setData(res.data);
       } catch (err) {
         console.error("FETCH WALLET ERROR:", err);
-        setError("Không thể tải thông tin ví. Vui lòng thử lại sau.");
+        setError("無法取得錢包資訊，請稍後再試 / Lỗi tải thông tin ví.");
       } finally {
         setLoading(false);
       }
@@ -109,10 +111,10 @@ export default function WalletPage() {
   }, []);
 
   const formatMoney = (v: number) =>
-    v.toLocaleString("vi-VN", { maximumFractionDigits: 0 }) + " VND";
+    `NT$ ${v.toLocaleString("zh-TW", { maximumFractionDigits: 0 })} 元`;
 
   const formatDateTime = (iso: string) =>
-    new Date(iso).toLocaleString("vi-VN", {
+    new Date(iso).toLocaleString("zh-TW", {
       hour12: false,
       year: "numeric",
       month: "2-digit",
@@ -131,20 +133,19 @@ export default function WalletPage() {
         : null;
 
     if (!token) {
-      toast.error("Bạn cần đăng nhập để nạp tiền.");
+      toast.error("請先登入帳號 / Cần đăng nhập để nạp tiền.");
       return;
     }
 
     const value = Number(amount);
-    if (!value || value < 1000) {
-      toast.error("Số tiền tối thiểu là 1.000 VND");
+    if (!value || value < 100) {
+      toast.error(t("wallet.topupMinNotice"));
       return;
     }
 
-    // Chuyển sang trang thanh toán mô phỏng
+    // Chuyển sang trang thanh toán mô phỏng Taiwan Pay
     window.location.href = `/wallet/payment?amount=${value}`;
   };
-
 
   const getAmountColor = (tx: WalletTransaction) => {
     if (tx.amount > 0) return "text-emerald-400";
@@ -153,24 +154,7 @@ export default function WalletPage() {
   };
 
   const getTypeLabel = (type: WalletTxType) => {
-    switch (type) {
-      case "DEPOSIT":
-        return "Nạp ví";
-      case "PURCHASE":
-        return "Mua dataset";
-      case "ESCROW_HOLD":
-        return "Tiền giam (escrow)";
-      case "ESCROW_RELEASE":
-        return "Giải ngân cho seller";
-      case "WITHDRAW_REQ":
-        return "Yêu cầu rút tiền";
-      case "WITHDRAW_DONE":
-        return "Rút tiền thành công";
-      case "ADJUST":
-        return "Điều chỉnh bởi admin";
-      default:
-        return type;
-    }
+    return t(`wallet.types.${type}`) || type;
   };
 
   const getStatusBadge = (status: WalletTxStatus) => {
@@ -179,21 +163,21 @@ export default function WalletPage() {
         return (
           <Badge className="bg-emerald-600/80 text-white flex items-center gap-1">
             <CheckCircle2 className="w-3 h-3" />
-            Hoàn tất
+            {t("common.completed")}
           </Badge>
         );
       case "PENDING":
         return (
           <Badge className="bg-amber-500/80 text-white flex items-center gap-1">
             <Clock3 className="w-3 h-3" />
-            Đang xử lý
+            {t("common.pending")}
           </Badge>
         );
       case "FAILED":
         return (
           <Badge className="bg-red-600/80 text-white flex items-center gap-1">
             <XCircle className="w-3 h-3" />
-            Thất bại
+            {t("common.failed")}
           </Badge>
         );
       default:
@@ -214,9 +198,9 @@ export default function WalletPage() {
             <Wallet2 className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-2xl font-semibold">Ví của tôi</h1>
+            <h1 className="text-2xl font-semibold">{t("wallet.title")}</h1>
             <p className="text-sm text-gray-200">
-              Xem số dư ví, lịch sử biến động và Nạp tiền vào ví.
+              {t("wallet.subtitle")}
             </p>
           </div>
         </div>
@@ -225,13 +209,13 @@ export default function WalletPage() {
         <div className="grid gap-4 md:grid-cols-2">
           <Card className="bg-slate-900/70 border-slate-800 p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-200">Số dư ví</span>
+              <span className="text-sm text-gray-200">{t("wallet.balance")}</span>
               <Wallet2 className="w-4 h-4 text-purple-400" />
             </div>
             {loading ? (
               <div className="h-10 flex items-center">
                 <span className="text-gray-200 text-sm">
-                  Đang tải số dư...
+                  {t("nav.loading")}
                 </span>
               </div>
             ) : error ? (
@@ -242,19 +226,19 @@ export default function WalletPage() {
                   {formatMoney(data.wallet.balance)}
                 </p>
                 <p className="text-xs text-gray-200">
-                  Tiền đang giam (escrow / chờ rút):{" "}
+                  {t("wallet.pendingBalance")}:{" "}
                   <span className="font-medium text-amber-400">
                     {formatMoney(data.wallet.pending_balance)}
                   </span>
                 </p>
                 <p className="text-[11px] text-gray-200 flex items-center gap-1">
                   <Info className="w-3 h-3" />
-                  Số dư khả dụng dùng để mua dataset hoặc rút về ngân hàng.
+                  {t("wallet.balanceDesc")}
                 </p>
               </>
             ) : (
               <p className="text-sm text-gray-200">
-                Chưa có dữ liệu ví.
+                {t("wallet.noTransactions")}
               </p>
             )}
           </Card>
@@ -263,40 +247,40 @@ export default function WalletPage() {
           <Card className="bg-slate-900/70 border-slate-800 p-5 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-sm text-gray-200">
-                Nạp tiền vào ví (Chuyển khoản thủ công) 
+                {t("wallet.topupTitle")}
               </span>
               <ArrowUpRight className="w-4 h-4 text-emerald-400" />
             </div>
 
             <div className="space-y-2">
               <label className="text-xs text-gray-300">
-                Số tiền muốn nạp (VND)
+                {t("wallet.topupAmount")}
               </label>
               <Input
                 type="number"
-                min={1000}
+                min={100}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 className="bg-slate-950/60 border-slate-700 text-white placeholder:text-slate-500 focus-visible:ring-purple-500"
               />
 
               <p className="text-[11px] text-gray-200">
-                Số tiền tối thiểu: 1.000 VND. Vui lòng chuyển khoản đúng nội dung để được duyệt nhanh.
+                {t("wallet.topupMinNotice")}
               </p>
             </div>
 
             <Button
-              className="w-full mt-1"
+              className="w-full mt-1 bg-gradient-to-r from-purple-600 to-blue-600 hover:opacity-90"
               onClick={handleTopup}
               disabled={topupLoading}
             >
               {topupLoading ? (
                 <span className="flex items-center gap-2 text-sm">
                   <Clock3 className="w-4 h-4 animate-spin" />
-                  Đang tạo link nạp tiền...
+                  {t("nav.loading")}
                 </span>
               ) : (
-                "Tiến hành nạp tiền"
+                t("wallet.proceedTopup")
               )}
             </Button>
           </Card>
@@ -305,9 +289,8 @@ export default function WalletPage() {
         {/* LỊCH SỬ VÍ */}
         <section className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold">Lịch sử ví gần đây</h2>
-            <span className="text-xs text-gray-500">
-              Hiển thị tối đa 50 giao dịch gần nhất.
+            <h2 className="text-lg font-semibold">{t("wallet.historyTitle")}</h2>
+          </div>
             </span>
           </div>
 

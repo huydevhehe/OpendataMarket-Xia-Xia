@@ -85,14 +85,16 @@ export default function BuyerOrderStatusPage() {
                                 <p className="text-green-400 font-semibold">
                                     ✅ Thanh toán thành công!
                                 </p>
-                                <Link
-                                    href={`http://localhost:3001${order.dataset.file_url}`}
+                                <a
+                                    href={`http://localhost:3001/dataset/${order.dataset_id}/download?token=${token}`}
+                                    target="_blank"
+                                    rel="noreferrer"
                                     className="inline-block mt-2"
                                 >
                                     <Button className="bg-cyan-600 hover:bg-cyan-700">
                                         ⬇️ Tải Dataset
                                     </Button>
-                                </Link>
+                                </a>
                             </div>
                         )}
 
