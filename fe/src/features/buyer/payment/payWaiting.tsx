@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { getDatasetDownloadUrl } from "@/lib/datasetDownloadUrl";
 
 export default function BuyerOrderStatusPage() {
     const [token, setToken] = useState<string | null>(null);
@@ -86,7 +87,7 @@ export default function BuyerOrderStatusPage() {
                                     ✅ Thanh toán thành công!
                                 </p>
                                 <a
-                                    href={`http://localhost:3001/dataset/${order.dataset_id}/download?token=${token}`}
+                                    href={getDatasetDownloadUrl(order.dataset_id, token ?? undefined)}
                                     target="_blank"
                                     rel="noreferrer"
                                     className="inline-block mt-2"

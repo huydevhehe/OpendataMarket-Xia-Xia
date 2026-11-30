@@ -4,6 +4,7 @@ import { Download, Eye, FileSpreadsheet, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useParams } from "next/navigation";
 import { useDatasetPreview } from "@/hooks/dataset/useDatasetPreview";
+import { getDatasetDownloadUrl } from "@/lib/datasetDownloadUrl";
 import {
     Dialog,
     DialogContent,
@@ -24,7 +25,7 @@ export default function DatasetPreviewSection() {
     const rowsFull = fullData?.rows || [];
 
     const handleSampleDownload = () => {
-        const sampleUrl = `http://localhost:3001/dataset/${id}/sample`;
+        const sampleUrl = `http://localhost:3001/dataset/${encodeURIComponent(id as string)}/sample`;
         window.open(sampleUrl, "_blank");
     };
 
@@ -35,7 +36,7 @@ export default function DatasetPreviewSection() {
             alert("⚠️ Bạn cần đăng nhập để tải dataset này!");
             return;
         }
-        const downloadUrl = `http://localhost:3001/dataset/${id}/download?token=${token}`;
+        const downloadUrl = getDatasetDownloadUrl(id as string, token);
         window.open(downloadUrl, "_blank");
     };
 

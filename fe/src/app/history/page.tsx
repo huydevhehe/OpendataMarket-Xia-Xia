@@ -17,6 +17,7 @@ import {
   Hash,
 } from "lucide-react";
 import Swal from "sweetalert2";
+import { getDatasetDownloadUrl } from "@/lib/datasetDownloadUrl";
 
 type OrderStatus = "pending" | "completed" | "cancelled" | string;
 
@@ -46,6 +47,7 @@ export default function HistoryPage() {
   const [orders, setOrders] = useState<OrderItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
 
   // ==========================
   // STATE KHIẾU NẠI
@@ -71,6 +73,8 @@ export default function HistoryPage() {
           setLoading(false);
           return;
         }
+
+        setAccessToken(token);
 
         const res = await axios.get("http://localhost:3001/order", {
           headers: {
@@ -290,11 +294,9 @@ console.log("SELLER ID FE:", (selectedOrder as any).dataset.seller_id);
                 <div className="flex items-center gap-3">
 
                  {/* Nút tải dataset */}
-{order.status === "completed" && order.dataset?.file_url && (
+{order.status === "completed" && order.dataset?.dataset_id && accessToken && (
   <a
-    href={`http://localhost:3001${order.dataset.file_url.startsWith("/")
-      ? order.dataset.file_url
-      : "/" + order.dataset.file_url}`}
+    href={getDatasetDownloadUrl(order.dataset.dataset_id, accessToken)}
     target="_blank"
     rel="noopener noreferrer"
     className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-white text-sm font-semibold shadow-md shadow-sky-500/30 transition-colors"

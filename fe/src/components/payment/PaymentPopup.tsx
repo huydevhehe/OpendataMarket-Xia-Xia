@@ -18,8 +18,15 @@ export default function PaymentPopup({ open, onClose, dataset, userToken }) {
                 const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/wallet/me`, {
                     headers: { Authorization: `Bearer ${userToken}` }
                 });
+                if (!res.ok) throw new Error("Không thể tải số dư ví");
+
                 const data = await res.json();
-                setWallet(data.balance);
+                const balance = data?.wallet?.balance;
+                if (typeof balance !== "number") {
+                    throw new Error("Dữ liệu số dư không hợp lệ");
+                }
+
+                setWallet(balance);
             } catch (err) {
                 toast.error("Không thể tải số dư ví");
             }
@@ -76,14 +83,14 @@ export default function PaymentPopup({ open, onClose, dataset, userToken }) {
                     <div>
                         <p className="text-gray-400">Giá:</p>
                         <p className="text-green-400 font-bold text-lg">
-                            {dataset.price_vnd.toLocaleString()} VNĐ
+                            NT$ {dataset.price_vnd.toLocaleString("zh-TW")} 元
                         </p>
                     </div>
 
                     <div>
                         <p className="text-gray-400">Số dư ví hiện tại:</p>
                         <p className="text-blue-400 font-semibold text-lg">
-                            {wallet !== null ? `${wallet.toLocaleString()} VNĐ` : "Đang tải..."}
+                            {wallet !== null ? `NT$ ${wallet.toLocaleString("zh-TW")} 元` : "Đang tải..."}
                         </p>
                     </div>
 
@@ -91,7 +98,7 @@ export default function PaymentPopup({ open, onClose, dataset, userToken }) {
                         <div>
                             <p className="text-gray-400">Số dư sau khi trừ:</p>
                             <p className="text-yellow-400 font-semibold text-lg">
-                                {(wallet - dataset.price_vnd).toLocaleString()} VNĐ
+                                NT$ {(wallet - dataset.price_vnd).toLocaleString("zh-TW")} 元
                             </p>
                         </div>
                     )}
@@ -106,7 +113,7 @@ export default function PaymentPopup({ open, onClose, dataset, userToken }) {
                         </Button>
 
                         <Button 
-                            disabled={loading || wallet < dataset.price_vnd}
+                            disabled={loading || wallet === null || wallet < dataset.price_vnd}
                             onClick={handleConfirm}
                             className="bg-green-600 hover:bg-green-700"
                         >
@@ -114,7 +121,7 @@ export default function PaymentPopup({ open, onClose, dataset, userToken }) {
                         </Button>
                     </div>
 
-                    {wallet < dataset.price_vnd && (
+                    {wallet !== null && wallet < dataset.price_vnd && (
                         <p className="text-red-400 text-sm pt-2">
                             Số dư không đủ. Hãy nạp thêm tiền vào ví.
                         </p>

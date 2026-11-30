@@ -29,6 +29,7 @@ import { useParams } from "next/navigation";
 import { toast } from "sonner";
 import ChatWithSellerButton from "@/components/ChatWithSellerButton";
 import { useLanguage } from "@/context/LanguageContext";
+import { getDatasetDownloadUrl } from "@/lib/datasetDownloadUrl";
 
 export default function DatasetOverview({ dataset }: { dataset: Dataset }) {
     const [activeTab, setActiveTab] = useState<"info" | "preview" | "license">("info");
@@ -61,7 +62,7 @@ export default function DatasetOverview({ dataset }: { dataset: Dataset }) {
         }
 
         const token = localStorage.getItem("accessToken");
-        const downloadUrl = `http://localhost:3001/dataset/${dataset.dataset_id}/download`;
+        const downloadUrl = getDatasetDownloadUrl(dataset.dataset_id);
 
         // 🔹 Miễn phí → tải ngay
         if (dataset.price_vnd === 0 && dataset.price_eth === 0) {
