@@ -88,7 +88,8 @@ export async function runSellerVerificationAI(
       if (imgUrl.includes("localhost") || imgUrl.startsWith("/upload")) {
         let pathname = imgUrl;
         if (imgUrl.startsWith("http")) pathname = new URL(imgUrl).pathname;
-        const localPath = path.join(__dirname, "../../public", pathname);
+        // Chỉ đọc file trong thư mục ảnh seller (chặn path traversal)
+        const localPath = path.join(__dirname, "../../public/upload/seller", path.basename(pathname));
         if (fs.existsSync(localPath)) {
           const ext = path.extname(localPath).substring(1).toLowerCase();
           const mime = ext === "jpg" ? "jpeg" : ext;

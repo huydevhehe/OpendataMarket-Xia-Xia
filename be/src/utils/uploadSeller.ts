@@ -1,30 +1,28 @@
 import multer from "multer";
 import path from "path";
 import fs from "fs";
+import crypto from "crypto";
+import { badRequest } from "./httpError";
+import type { AuthRequest } from "../middleware/VerifyToken";
 
-const ensureDir = (dir: string) => {
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-};
+export const SELLER_IMAGE_DIR = path.join(__dirname, "../../public/upload/seller");
+export const SELLER_IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".jfif", ".webp"];
 
 const storage = multer.diskStorage({
-  destination: (_req, file, cb) => {
-    // 🟢 Lưu vào be/public/upload/seller (đúng với app.use("/upload", ...))
-    const folder = path.join(__dirname, "../../public/upload/seller");
-    ensureDir(folder);
-    cb(null, folder);
+  destination: (_req, _file, cb) => {
+    fs.mkdirSync(SELLER_IMAGE_DIR, { recursive: true });
+    cb(null, SELLER_IMAGE_DIR);
   },
-  filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname);
-    const name = `${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
-    cb(null, name);
+  filename: (req, file, cb) => {
+    // Gắn user_id để biết ai upload; phần ngẫu nhiên để không đoán được (ảnh giấy tờ tuỳ thân)
+    const owner = (req as AuthRequest).user!.user_id;
+    cb(null, `${owner}-${crypto.randomBytes(12).toString("hex")}${path.extname(file.originalname).toLowerCase()}`);
   },
 });
 
 const fileFilter: multer.Options["fileFilter"] = (_req, file, cb) => {
-  const allowed = [".jpg", ".jpeg", ".png", ".jfif", ".webp"];
-  const ext = path.extname(file.originalname).toLowerCase();
-  if (!allowed.includes(ext)) {
-    return cb(new Error("Định dạng ảnh không hợp lệ"));
+  if (!SELLER_IMAGE_EXTENSIONS.includes(path.extname(file.originalname).toLowerCase())) {
+    return cb(badRequest("Định dạng ảnh không hợp lệ"));
   }
   cb(null, true);
 };
@@ -32,7 +30,25 @@ const fileFilter: multer.Options["fileFilter"] = (_req, file, cb) => {
 export const uploadSellerImages = multer({
   storage,
   fileFilter,
+  limits: { fileSize: 5 * 1024 * 1024 },
 }).fields([
   { name: "front_image", maxCount: 1 },
   { name: "back_image", maxCount: 1 },
 ]);
+
+/** Kiểm tra magic bytes: JPEG, PNG hoặc WEBP */
+export const isRealImage = (filePath: string) => {
+  const head = Buffer.alloc(12);
+  const fd = fs.openSync(filePath, "r");
+  try {
+    fs.readSync(fd, head, 0, 12, 0);
+  } finally {
+    fs.closeSync(fd);
+  }
+  const hex = head.toString("hex");
+  return (
+    hex.startsWith("ffd8ff") ||
+    hex.startsWith("89504e470d0a1a0a") ||
+    (head.toString("ascii", 0, 4) === "RIFF" && head.toString("ascii", 8, 12) === "WEBP")
+  );
+};

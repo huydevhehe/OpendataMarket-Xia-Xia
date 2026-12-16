@@ -1,28 +1,14 @@
 // be/src/services/sellerVerification.service.ts
 
-import {
-  PrismaClient,
-  SellerVerificationStatus,
-  Role,
-} from "@prisma/client";
-import {
-  runSellerVerificationAI,
-  SellerVerificationAIResult,
-} from "./sellerVerificationAi.service";
+import { SellerVerificationStatus, Role } from "@prisma/client";
+import { runSellerVerificationAI, SellerVerificationAIResult } from "./sellerVerificationAi.service";
 
-const prisma = new PrismaClient();
+import prisma from "../utils/prisma";
+import { conflict, notFound } from "../utils/httpError";
+
+const userSelect = { select: { user_id: true, email: true, full_name: true } };
 
 export class SellerVerificationService {
-  // 🟢 Buyer: kiểm tra đang có request PENDING chưa
-  static async getActiveRequestByUser(userId: string) {
-    return prisma.sellerVerification.findFirst({
-      where: {
-        user_id: userId,
-        status: SellerVerificationStatus.PENDING,
-      },
-    });
-  }
-
   // 🟢 Buyer: tạo request mới (gọi AI + lưu vào DB)
   static async createRequest(params: {
     userId: string;
@@ -36,58 +22,37 @@ export class SellerVerificationService {
     front_image_url: string;
     back_image_url: string;
   }) {
+    const pending = () =>
+      prisma.sellerVerification.findFirst({
+        where: { user_id: params.userId, status: SellerVerificationStatus.PENDING },
+      });
     // Không cho tạo nếu đang có request PENDING
-    const existing = await this.getActiveRequestByUser(params.userId);
-    if (existing) {
-      throw new Error(
-        "Bạn đang có một yêu cầu Seller đang chờ xét duyệt."
-      );
-    }
+    const duplicate = () => conflict("Bạn đang có một yêu cầu Seller đang chờ xét duyệt.");
+    if (await pending()) throw duplicate();
 
     // 🧠 Gọi AI đánh giá hồ sơ
     let aiResult: SellerVerificationAIResult | null = null;
+    const { userId, ...form } = params;
     try {
-      aiResult = await runSellerVerificationAI({
-        full_name: params.full_name,
-        id_number: params.id_number,
-        phone_number: params.phone_number,
-        bank_name: params.bank_name,
-        bank_user_name: params.bank_user_name,
-        bank_account: params.bank_account,
-        shop_description: params.shop_description,
-        front_image_url: params.front_image_url,
-        back_image_url: params.back_image_url,
-      });
+      aiResult = await runSellerVerificationAI(form);
     } catch (err) {
-      console.error(
-        "[SellerVerificationService] Lỗi khi gọi AI:",
-        err
-      );
-      aiResult = null; // vẫn cho tạo request bình thường
+      console.error("[SellerVerificationService] Lỗi khi gọi AI:", err);
     }
+    // AI chạy lâu: kiểm tra lại để tránh 2 hồ sơ chờ duyệt
+    if (await pending()) throw duplicate();
 
-    const verification = await prisma.sellerVerification.create({
+    return prisma.sellerVerification.create({
       data: {
-        user_id: params.userId,
-        full_name: params.full_name,
+        ...form,
+        user_id: userId,
         phone_number: params.phone_number ?? null,
-        id_number: params.id_number,
-        bank_name: params.bank_name,
-        bank_user_name: params.bank_user_name,
-        bank_account: params.bank_account,
         shop_description: params.shop_description ?? null,
-        front_image_url: params.front_image_url,
-        back_image_url: params.back_image_url,
         status: SellerVerificationStatus.PENDING,
-
-        // 🧠 Lưu kết quả AI vào 2 cột trong Prisma
         ai_score: aiResult?.score ?? null,
         ai_analysis: aiResult?.analysis ?? null,
         // admin_note & reviewed_at để null, khi admin duyệt mới set
       },
     });
-
-    return verification;
   }
 
   // 🟢 Buyer: lấy request mới nhất của mình (bất kể status)
@@ -95,15 +60,7 @@ export class SellerVerificationService {
     return prisma.sellerVerification.findFirst({
       where: { user_id: userId },
       orderBy: { created_at: "desc" },
-      include: {
-        user: {
-          select: {
-            user_id: true,
-            email: true,
-            full_name: true,
-          },
-        },
-      },
+      include: { user: userSelect },
     });
   }
 
@@ -111,46 +68,41 @@ export class SellerVerificationService {
   static async getAllRequests() {
     return prisma.sellerVerification.findMany({
       orderBy: { created_at: "desc" },
-      include: {
-        user: {
-          select: {
-            user_id: true,
-            email: true,
-            full_name: true,
-          },
-        },
-      },
+      include: { user: userSelect },
     });
   }
 
-  // 🟢 Admin: cập nhật status (APPROVED / REJECTED)
-  static async updateStatus(params: {
-    id: string;
-    status: SellerVerificationStatus;
-    admin_note?: string;
-  }) {
+  // 🟢 Admin: duyệt / từ chối, chỉ áp dụng cho hồ sơ đang PENDING
+  static async updateStatus(params: { id: string; status: SellerVerificationStatus; admin_note?: string }) {
     const { id, status, admin_note } = params;
 
-    // Cập nhật record
-    const verification = await prisma.sellerVerification.update({
-      where: { id },
-      data: {
-        status,
-        admin_note: admin_note ?? null,
-        reviewed_at: new Date(),
-      },
-    });
-
-    // Nếu APPROVED → chuyển role user thành seller
-    if (status === SellerVerificationStatus.APPROVED) {
-      await prisma.user.update({
-        where: { user_id: verification.user_id },
-        data: {
-          role: Role.seller,
-        },
+    return prisma.$transaction(async (tx) => {
+      const claimed = await tx.sellerVerification.updateMany({
+        where: { id, status: SellerVerificationStatus.PENDING },
+        data: { status, admin_note: admin_note ?? null, reviewed_at: new Date() },
       });
-    }
+      const verification = await tx.sellerVerification.findUnique({ where: { id } });
+      if (!verification) throw notFound("Yêu cầu không tồn tại");
+      if (claimed.count !== 1) throw conflict("Yêu cầu này đã được xử lý trước đó");
 
-    return verification;
+      if (status === SellerVerificationStatus.APPROVED) {
+        // Chỉ nâng buyer → seller, không đụng tới role admin
+        await tx.user.updateMany({
+          where: { user_id: verification.user_id, role: Role.buyer },
+          data: { role: Role.seller },
+        });
+        // Chép thông tin ngân hàng để seller rút tiền được ngay
+        await tx.user.update({
+          where: { user_id: verification.user_id },
+          data: {
+            bank_name: verification.bank_name,
+            bank_account: verification.bank_account,
+            bank_user_name: verification.bank_user_name,
+          },
+        });
+      }
+
+      return verification;
+    });
   }
 }
