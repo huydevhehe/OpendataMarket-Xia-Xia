@@ -156,11 +156,6 @@ export default function ChatPage() {
             <MessageList
                 messages={messages}
                 currentUserId={currentUserId}
-                partnerName={`${buyerName} ↔ ${sellerName}`}
-                buyerName={buyerName}
-                sellerName={sellerName}
-                buyerId={buyerId}
-                sellerId={sellerId}
                 isLoading={isLoading}
             />
 

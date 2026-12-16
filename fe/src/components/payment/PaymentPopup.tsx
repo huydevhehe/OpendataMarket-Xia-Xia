@@ -5,8 +5,17 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
-export default function PaymentPopup({ open, onClose, dataset, userToken }) {
-    const [wallet, setWallet] = useState(null);
+export type PayableDataset = { dataset_id: string; title: string; price_vnd: number };
+
+interface PaymentPopupProps {
+    open: boolean;
+    onClose: (success?: boolean) => void;
+    dataset: PayableDataset;
+    userToken: string;
+}
+
+export default function PaymentPopup({ open, onClose, dataset, userToken }: PaymentPopupProps) {
+    const [wallet, setWallet] = useState<number | null>(null);
     const [loading, setLoading] = useState(false);
 
     // Load wallet balance
@@ -68,7 +77,7 @@ export default function PaymentPopup({ open, onClose, dataset, userToken }) {
     };
 
     return (
-        <Dialog open={open} onOpenChange={onClose}>
+        <Dialog open={open} onOpenChange={(next) => !next && onClose(false)}>
             <DialogContent className="bg-[#0f0f1a] border border-gray-700 text-white">
                 <DialogHeader>
                     <DialogTitle className="text-xl">Xác nhận thanh toán</DialogTitle>

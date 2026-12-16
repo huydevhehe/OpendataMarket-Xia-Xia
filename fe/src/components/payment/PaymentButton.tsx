@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import PaymentPopup from "./PaymentPopup";
+import PaymentPopup, { type PayableDataset } from "./PaymentPopup";
 
-export default function PaymentButton({ dataset, token }) {
+export default function PaymentButton({ dataset, token }: { dataset: PayableDataset; token: string }) {
     const [open, setOpen] = useState(false);
 
-    const handleClose = (success) => {
+    const handleClose = (success?: boolean) => {
         setOpen(false);
         if (success) {
             window.location.href = "/history"; // chuyển đến lịch sử

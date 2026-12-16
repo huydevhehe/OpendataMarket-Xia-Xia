@@ -4,11 +4,16 @@ import { useState, useEffect } from "react";
 import { Star } from "lucide-react";
 import { useRouter } from "next/navigation";
 
-export default function ReviewModal({ open, onClose, datasetId, orderId, onSubmitted }) {
-    const router = useRouter();
+interface ReviewModalProps {
+    open: boolean;
+    onClose: () => void;
+    datasetId: string;
+    orderId: string | null;
+    onSubmitted?: (review: unknown) => void;
+}
 
-    // Không render nếu open = false
-    if (!open) return null;
+export default function ReviewModal({ open, onClose, datasetId, orderId, onSubmitted }: ReviewModalProps) {
+    const router = useRouter();
 
     const [rating, setRating] = useState(5);
     const [comment, setComment] = useState("");
@@ -20,6 +25,9 @@ export default function ReviewModal({ open, onClose, datasetId, orderId, onSubmi
             setComment("");
         }
     }, [open]);
+
+    // Không render nếu open = false (đặt sau các hook)
+    if (!open) return null;
 
     const submitReview = async () => {
         try {

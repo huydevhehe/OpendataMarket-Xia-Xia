@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Background from "@/components/background";
 import Footer from "@/components/footer";
 import PaymentConfirmationPage from "@/features/buyer/payment/payConfirmation";
@@ -9,7 +10,9 @@ export default function Home() {
                 <Background />
 
                 <div className="container mx-auto py-10 px-6 space-y-8">
-                    <PaymentConfirmationPage />
+                    <Suspense fallback={null}>
+                        <PaymentConfirmationPage />
+                    </Suspense>
                 </div>
 
                 <Footer />

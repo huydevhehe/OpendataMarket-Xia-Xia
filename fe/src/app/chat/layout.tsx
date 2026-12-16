@@ -1,11 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import ChatSidebar from "./components/ChatSidebar";
 import { Menu } from "lucide-react";
 
+// useSearchParams cần nằm trong Suspense thì Next mới build được
 export default function ChatLayout({ children }: { children: React.ReactNode }) {
+    return (
+        <Suspense fallback={null}>
+            <ChatShell>{children}</ChatShell>
+        </Suspense>
+    );
+}
+
+function ChatShell({ children }: { children: React.ReactNode }) {
     const [isSidebarOpen, setSidebarOpen] = useState(false);
     const searchParams = useSearchParams();
     const activeTab = (searchParams.get("tab") as "direct" | "follow") || "direct";
