@@ -45,6 +45,7 @@ export default function SellerReviewPage() {
                                         {review.buyer?.full_name || "Người mua ẩn danh"}
                                     </CardTitle>
                                     <p className="text-xs text-gray-500">
+                                        {review.dataset?.title ? `${review.dataset.title} · ` : ""}
                                         {review.created_at ? new Date(review.created_at).toLocaleDateString("vi-VN") : ""}
                                     </p>
                                 </div>

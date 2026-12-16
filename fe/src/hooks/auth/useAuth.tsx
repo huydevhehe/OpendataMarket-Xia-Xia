@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner'; // dùng sonner thay cho toast cũ
 import { User } from 'lucide-react';
 import { decodeToken } from '@/lib/decodeToken';
+import { apiError } from '@/lib/apiError';
 
 export const useAuth = () => {
     const router = useRouter();
@@ -28,6 +29,8 @@ export const useAuth = () => {
         onError: (error: any) => {
             if (error.response?.status === 401) {
                 toast.error("Sai email hoặc mật khẩu. Vui lòng thử lại.");
+            } else {
+                toast.error(apiError(error, "Không đăng nhập được, kiểm tra lại kết nối tới máy chủ."));
             }
         },
     });
@@ -38,8 +41,8 @@ export const useAuth = () => {
             toast.success('Đăng ký thành công');
             router.push('/login');
         },
-        onError: () => {
-            toast.error('Đăng ký thất bại');
+        onError: (error) => {
+            toast.error(apiError(error, 'Đăng ký thất bại'));
         },
     });
 

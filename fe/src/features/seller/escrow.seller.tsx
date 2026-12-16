@@ -150,7 +150,7 @@ export default function SellerEscrowPage() {
                       Dataset
                     </p>
                     <p className="text-white font-medium">
-                      {e.dataset?.title || "Dataset"}
+                      {e.order?.dataset?.title || "Dataset"}
                     </p>
 
                     <div className="mt-1 text-xs text-slate-400 space-y-0.5">

@@ -17,6 +17,7 @@ import {
   Hash,
 } from "lucide-react";
 import Swal from "sweetalert2";
+import { apiError } from "@/lib/apiError";
 import { getDatasetDownloadUrl } from "@/lib/datasetDownloadUrl";
 
 type OrderStatus = "pending" | "completed" | "cancelled" | string;
@@ -76,7 +77,7 @@ export default function HistoryPage() {
 
         setAccessToken(token);
 
-        const res = await axios.get("http://localhost:3001/order", {
+        const res = await axios.get<OrderItem[]>("http://localhost:3001/order", {
           headers: {
             Authorization: `Bearer ${token}`,
           },
@@ -106,18 +107,11 @@ export default function HistoryPage() {
 
     try {
       const token = localStorage.getItem("accessToken");
-console.log("ORDER SELECTED:", selectedOrder);
-console.log("SELECTED ORDER:", selectedOrder);
-console.log("SELLER ID FE:", (selectedOrder as any).dataset.seller_id);
 
       const res = await axios.post(
         "http://localhost:3001/api/complaints",
         {
           order_id: selectedOrder.order_id,
-          seller_id: (selectedOrder as any).dataset.seller_id,
-
-
-
           reason,
           phone,
         },
@@ -135,6 +129,11 @@ console.log("SELLER ID FE:", (selectedOrder as any).dataset.seller_id);
   confirmButtonText: "OK"
 });
 
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.order_id === selectedOrder.order_id ? { ...o, complaint: { status: "PENDING" } } : o
+        )
+      );
       setOpenComplaint(false);
       setReason("");
       setPhone("");
@@ -142,7 +141,7 @@ console.log("SELLER ID FE:", (selectedOrder as any).dataset.seller_id);
       console.error(err);
       Swal.fire({
   title: "Lỗi!",
-  text: "Gửi khiếu nại thất bại, bạn đã khiếu nại đơn này rồi .",
+  text: apiError(err, "Gửi khiếu nại thất bại."),
   icon: "error",
   confirmButtonText: "Đóng"
 });
@@ -206,7 +205,7 @@ console.log("SELLER ID FE:", (selectedOrder as any).dataset.seller_id);
                      ${
                     order.status === "completed"
                       ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
-                      : order.status === "cancelled"
+                      : order.status === "cancelled" || order.status === "refunded"
                       ? "bg-red-500/20 text-red-300 border border-red-500/40"
                       : "bg-amber-500/20 text-amber-300 border border-amber-500/40"
                   }`}
@@ -260,7 +259,7 @@ console.log("SELLER ID FE:", (selectedOrder as any).dataset.seller_id);
       "Trạng thái: Buyer đã gửi khiếu nại – chờ seller xử lý"}
 
     {order.complaint.status === "SELLER_COMPENSATED" &&
-      "Trạng thái: Seller đã đền bù – nếu bạn không có ý kiến trong 24H tiền sẽ tự động duyệt cho seller "}
+      "Trạng thái: Seller đã đền bù – chờ admin xử lý"}
 
     {order.complaint.status === "SELLER_REFUND" &&
       "Trạng thái: Seller chấp nhận hoàn tiền – chờ admin duyệt"}
@@ -278,6 +277,11 @@ console.log("SELLER ID FE:", (selectedOrder as any).dataset.seller_id);
                   <span className="inline-flex items-center gap-2 text-emerald-400 text-sm">
                     <CheckCircle2 className="w-4 h-4" />
                     Thanh toán thành công!
+                  </span>
+                ) : order.status === "refunded" ? (
+                  <span className="inline-flex items-center gap-2 text-sky-300 text-sm">
+                    <CheckCircle2 className="w-4 h-4" />
+                    Đã hoàn tiền về ví của bạn.
                   </span>
                 ) : order.status === "cancelled" ? (
                   <span className="inline-flex items-center gap-2 text-red-300 text-sm">
@@ -326,6 +330,7 @@ console.log("SELLER ID FE:", (selectedOrder as any).dataset.seller_id);
                   {/* =======================
                       Nút KHIẾU NẠI
                   ======================== */}
+                  {order.status === "completed" && !order.complaint && (
                   <button
                     onClick={() => {
                       setSelectedOrder(order);
@@ -335,6 +340,7 @@ console.log("SELLER ID FE:", (selectedOrder as any).dataset.seller_id);
                   >
                     ⚠ Khiếu nại
                   </button>
+                  )}
                 </div>
               </div>
             </div>

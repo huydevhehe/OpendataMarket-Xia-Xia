@@ -23,7 +23,7 @@ type SellerFormState = {
 
 export default function SellerRegisterScreen() {
   const router = useRouter();
-  const { t, language } = useLanguage();
+  const { t, locale: language } = useLanguage();
 
   // giống profile: lấy token từ localStorage
   const [isClient, setIsClient] = useState(false);
@@ -150,6 +150,7 @@ export default function SellerRegisterScreen() {
 
       const uploadRes = await fetch("http://localhost:3001/seller-upload/images", {
         method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
         body: fileForm,
       });
 
@@ -238,7 +239,7 @@ export default function SellerRegisterScreen() {
             </span>
           </h1>
           <p className="text-sm md:text-base text-gray-300">
-            {t.seller.registerDesc}
+            {t("seller.registerDesc")}
           </p>
         </div>
 
@@ -251,7 +252,7 @@ export default function SellerRegisterScreen() {
             </h2>
             <div className="grid md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm mb-1">{t.seller.fullName}</label>
+                <label className="block text-sm mb-1">{t("seller.fullName")}</label>
                 <Input
                   placeholder={language === "zh-TW" ? "例如：陳大明" : "VD: Nguyễn Văn A"}
                   value={form.full_name}
@@ -259,17 +260,17 @@ export default function SellerRegisterScreen() {
                 />
               </div>
               <div>
-                <label className="block text-sm mb-1">{t.seller.phone}</label>
+                <label className="block text-sm mb-1">{t("seller.phone")}</label>
                 <Input
-                  placeholder={t.seller.phonePlaceholder}
+                  placeholder={t("seller.phonePlaceholder")}
                   value={form.phone}
                   onChange={handleChange("phone")}
                 />
               </div>
               <div className="md:col-span-2">
-                <label className="block text-sm mb-1">{t.seller.idType}</label>
+                <label className="block text-sm mb-1">{t("seller.idType")}</label>
                 <Input
-                  placeholder={t.seller.idPlaceholder}
+                  placeholder={t("seller.idPlaceholder")}
                   value={form.id_number}
                   onChange={handleChange("id_number")}
                 />
@@ -289,7 +290,7 @@ export default function SellerRegisterScreen() {
             </p>
             <div className="grid md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm mb-1">{t.seller.bankSelect}</label>
+                <label className="block text-sm mb-1">{t("seller.bankSelect")}</label>
                 <Input
                   placeholder="004 臺灣銀行"
                   value={form.bank_name}
@@ -299,9 +300,9 @@ export default function SellerRegisterScreen() {
                 />
               </div>
               <div>
-                <label className="block text-sm mb-1">{t.seller.bankUserName}</label>
+                <label className="block text-sm mb-1">{t("seller.bankUserName")}</label>
                 <Input
-                  placeholder={t.seller.fullName}
+                  placeholder={t("seller.fullName")}
                   value={form.bank_owner}
                   onChange={handleChange("bank_owner")}
                   disabled
@@ -309,7 +310,7 @@ export default function SellerRegisterScreen() {
                 />
               </div>
               <div className="md:col-span-2">
-                <label className="block text-sm mb-1">{t.seller.bankAccount}</label>
+                <label className="block text-sm mb-1">{t("seller.bankAccount")}</label>
                 <Input
                   placeholder="004-xxxx-xxxxxx"
                   value={form.bank_account}
@@ -328,7 +329,7 @@ export default function SellerRegisterScreen() {
             </h2>
             <div className="space-y-3">
               <div>
-                <label className="block text-sm mb-1">{t.seller.shopDesc}</label>
+                <label className="block text-sm mb-1">{t("seller.shopDesc")}</label>
                 <Textarea
                   placeholder={language === "zh-TW" ? "簡述您預計刊登銷售的資料領域 (例如：金融行情、自然語言、台灣氣象等)..." : "Mô tả ngắn về loại dataset bạn sẽ bán..."}
                   value={form.shop_description}
@@ -345,15 +346,15 @@ export default function SellerRegisterScreen() {
               {language === "zh-TW" ? "上傳身分證 / 居留證照片" : "Xác minh Giấy tờ tùy thân"}
             </h2>
             <p className="text-sm text-gray-300 mb-3">
-              {t.seller.uploadNotice}
+              {t("seller.uploadNotice")}
             </p>
             <div className="grid md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm mb-1">{t.seller.idFrontImage}</label>
+                <label className="block text-sm mb-1">{t("seller.idFrontImage")}</label>
                 <Input type="file" accept="image/*" onChange={handleFileChange("front_image")} />
               </div>
               <div>
-                <label className="block text-sm mb-1">{t.seller.idBackImage}</label>
+                <label className="block text-sm mb-1">{t("seller.idBackImage")}</label>
                 <Input type="file" accept="image/*" onChange={handleFileChange("back_image")} />
               </div>
             </div>
@@ -373,7 +374,7 @@ export default function SellerRegisterScreen() {
             <Button type="submit" size="lg" disabled={isSubmitting}>
               {isSubmitting
                 ? (language === "zh-TW" ? "資料送出中..." : "Đang gửi...")
-                : t.seller.submitVerification}
+                : t("seller.submitVerification")}
             </Button>
           </div>
         </form>

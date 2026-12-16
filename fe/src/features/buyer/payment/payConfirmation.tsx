@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { generateBankRef } from "@/lib/generateBankRef";
 import { PaymentMethod } from "@/types";
 import { toast } from "sonner";
+import { apiError } from "@/lib/apiError";
 
 export default function PaymentConfirmationPage() {
   const searchParams = useSearchParams();
@@ -54,13 +55,13 @@ export default function PaymentConfirmationPage() {
         bank_ref: bankRef,
       });
 
-      toast.success("Xác nhận thành công, đang chuyển sang bước thanh toán...");
+      toast.success("Đã thanh toán bằng ví thành công!");
       router.push(
         `/dataset/payment-confirmation/waiting?ref=${bankRef}`
       );
     } catch (err: any) {
       console.log(err);
-      toast.error("Lỗi tạo đơn hàng, vui lòng thử lại");
+      toast.error(apiError(err, "Lỗi tạo đơn hàng, vui lòng thử lại"));
     }
   };
 

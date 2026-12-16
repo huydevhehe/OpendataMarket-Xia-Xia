@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import Swal from "sweetalert2";
+import { apiError } from "@/lib/apiError";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
@@ -14,6 +15,7 @@ interface Complaint {
   reason: string;
   phone: string;
   seller_action?: "COMPENSATED" | "REQUEST_REFUND" | null;
+  status: "PENDING" | "SELLER_COMPENSATED" | "SELLER_REFUND" | "ADMIN_REFUNDED" | "ADMIN_CLOSED";
   buyer?: { full_name: string };
   created_at: string;
 }
@@ -61,7 +63,11 @@ export default function SellerComplaintPage() {
 
       // update UI
       setComplaints((prev) =>
-        prev.map((c) => (c.id === id ? { ...c, seller_action: action } : c))
+        prev.map((c) =>
+          c.id === id
+            ? { ...c, seller_action: action, status: action === "COMPENSATED" ? "SELLER_COMPENSATED" : "SELLER_REFUND" }
+            : c
+        )
       );
 
       Swal.fire({
@@ -75,7 +81,7 @@ export default function SellerComplaintPage() {
       Swal.fire({
         icon: "error",
         title: "Lỗi!",
-        text: "Không thể cập nhật trạng thái.",
+        text: apiError(err, "Không thể cập nhật trạng thái."),
       });
     }
   };
@@ -108,7 +114,11 @@ export default function SellerComplaintPage() {
             {/* NEW: Trạng thái */}
             <p className="mt-2 text-sm">
               <span className="font-semibold text-gray-300">Trạng thái: </span>
-              {c.seller_action === null || !c.seller_action ? (
+              {c.status === "ADMIN_REFUNDED" ? (
+                <span className="text-blue-300">Admin đã hoàn tiền cho buyer</span>
+              ) : c.status === "ADMIN_CLOSED" ? (
+                <span className="text-gray-300">Admin đã đóng khiếu nại</span>
+              ) : !c.seller_action ? (
                 <span className="text-yellow-300">Chờ xử lý</span>
               ) : c.seller_action === "COMPENSATED" ? (
                 <span className="text-green-400">Đã Xử Lý</span>
@@ -118,12 +128,12 @@ export default function SellerComplaintPage() {
             </p>
 
             <p className="text-yellow-400 text-sm mt-3">
-              Nếu bạn không xử lý trong 24H, admin sẽ tự động duyệt hoàn tiền cho buyer.
-              vui lòng liên hệ buyer để thỏa thuận trước khi xử lý.
+              Tiền của đơn này đang được tạm giữ cho tới khi khiếu nại được xử lý.
+              Vui lòng liên hệ buyer để thỏa thuận trước khi chọn.
             </p>
 
             {/* Nếu chưa xử lý thì hiện 2 nút */}
-            {!c.seller_action && (
+            {c.status === "PENDING" && (
               <div className="flex gap-3 pt-3">
                 <Button
                   className="bg-green-600 hover:bg-green-700"

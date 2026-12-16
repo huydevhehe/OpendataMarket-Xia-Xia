@@ -3,19 +3,19 @@ import { Tag } from "@/types/index"; // ngài có thể định nghĩa type riê
 
 // 📌 Lấy tất cả tag (public)
 export const getAllTags = async () => {
-    const res = await axios.get<Tag[]>("/tags");
+    const res = await axios.get<Tag[]>("/tag");
     return res.data;
 };
 
 // 📌 Lấy 1 tag theo id (public)
 export const getTagById = async (id: string) => {
-    const res = await axios.get<Tag>(`/tags/${id}`);
+    const res = await axios.get<Tag>(`/tag/${id}`);
     return res.data;
 };
 
 // 📌 Tạo tag (seller hoặc admin)
 export const createTag = async (data: Partial<Tag>, token: string) => {
-    const res = await axios.post<Tag>("/tags", data, {
+    const res = await axios.post<Tag>("/tag", data, {
         headers: { Authorization: `Bearer ${token}` },
     });
     return res.data;
@@ -23,7 +23,7 @@ export const createTag = async (data: Partial<Tag>, token: string) => {
 
 // 📌 Cập nhật tag (seller hoặc admin)
 export const updateTag = async (id: string, data: Partial<Tag>, token: string) => {
-    const res = await axios.put<Tag>(`/tags/${id}`, data, {
+    const res = await axios.put<Tag>(`/tag/${id}`, data, {
         headers: { Authorization: `Bearer ${token}` },
     });
     return res.data;
@@ -31,7 +31,7 @@ export const updateTag = async (id: string, data: Partial<Tag>, token: string) =
 
 // 📌 Xóa tag (seller hoặc admin)
 export const deleteTag = async (id: string, token: string) => {
-    const res = await axios.delete(`/tags/${id}`, {
+    const res = await axios.delete(`/tag/${id}`, {
         headers: { Authorization: `Bearer ${token}` },
     });
     return res.data;

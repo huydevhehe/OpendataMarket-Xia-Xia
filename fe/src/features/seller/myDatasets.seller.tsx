@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import { toast } from "sonner";
+import { apiError } from "@/lib/apiError";
 
 // Giữ nguyên các component UI
 import { Button } from "@/components/ui/button";
@@ -71,7 +72,7 @@ export default function SellerMyDatasets() {
             refetch();
         } catch (err) {
             console.error(err);
-            toast.error("Đã xảy ra lỗi khi xóa dataset.");
+            toast.error(apiError(err, "Đã xảy ra lỗi khi xóa dataset."));
         }
     };
 
@@ -123,19 +124,18 @@ export default function SellerMyDatasets() {
         </div>
     );
 
-    if (!datasets.length)
-        <div className="flex flex-col items-center justify-center py-20 text-gray-500">
-            <Package className="h-12 w-12 mb-4 text-gray-600" />
-            <p className="text-lg">Người bán này chưa có dataset nào.</p>
-        </div>
-
-
     return (
         // ✨ ĐÃ BỎ background gradient ✨
         <div className="space-y-6 p-6 min-h-screen">
             <h2 className="flex items-center gap-3 text-4xl font-extrabold text-white pb-4 border-b border-slate-700/50">
                 <FolderKanban className="h-9 w-9 text-purple-400" /> My Datasets
             </h2>
+            {!datasets.length && (
+                <div className="flex flex-col items-center justify-center py-20 text-gray-500">
+                    <Package className="h-12 w-12 mb-4 text-gray-600" />
+                    <p className="text-lg">Người bán này chưa có dataset nào.</p>
+                </div>
+            )}
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
                 {datasets.map((d: Dataset) => {
                     const imageUrl = d.thumbnail_url

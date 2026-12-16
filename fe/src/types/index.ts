@@ -16,6 +16,7 @@ export enum PaymentStatus {
     pending = "pending",
     completed = "completed",
     failed = "failed",
+    refunded = "refunded",
 }
 
 export enum ConfirmStatus {

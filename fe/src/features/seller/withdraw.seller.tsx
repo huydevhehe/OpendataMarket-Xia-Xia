@@ -63,9 +63,11 @@ export default function WithdrawSellerPage() {
   // GỬI YÊU CẦU RÚT TIỀN (đúng route: POST /withdraw)
   // ---------------------------------------------------
   const handleSubmit = async () => {
-    const value = Number(amount.replace(/[^0-9]/g, ""));
-    if (!value || value <= 0) {
-      toast.error("Vui lòng nhập số tiền hợp lệ");
+    // Cho phép dấu phân cách hàng nghìn "," nhưng không nhận số lẻ (1.5 không được thành 15)
+    const cleaned = amount.replace(/[,\s]/g, "");
+    const value = Number(cleaned);
+    if (!/^\d+$/.test(cleaned) || value < 100) {
+      toast.error("Số tiền phải là số nguyên, tối thiểu NT$ 100");
       return;
     }
 
