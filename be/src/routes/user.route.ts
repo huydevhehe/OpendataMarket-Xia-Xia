@@ -16,8 +16,8 @@ router.get("/", verifyToken, requireRole(["admin"]), userController.getAll);
 // 📌 Lấy 1 user theo user_id
 router.get("/:id", verifyToken, requireRole(["buyer", "seller", "admin"]), userController.getById);
 
-// 📌 Tạo user (đăng ký) → public, không cần token
-router.post("/", userController.create);
+// 📌 Admin tạo user (đăng ký công khai dùng POST /register)
+router.post("/", verifyToken, requireRole(["admin"]), userController.create);
 
 // 📌 Cập nhật user
 router.put("/:id", verifyToken, requireRole(["buyer", "seller", "admin"]), userController.update);

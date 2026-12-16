@@ -1,43 +1,43 @@
 import { Request, Response } from "express";
 import * as userService from "../services/user.services";
+import { forbidden, notFound, sendError } from "../utils/httpError";
 
 // 📌 Lấy tất cả user (admin only)
-export const getAll = async (req: Request, res: Response) => {
+export const getAll = async (_req: Request, res: Response) => {
   try {
     const users = await userService.getAll();
     res.json({ success: true, data: users });
-  } catch (err: any) {
-    res.status(500).json({ success: false, message: err.message });
+  } catch (err) {
+    sendError(res, err, "message");
   }
 };
 
-// 📌 Lấy user theo id
+// 📌 Lấy user theo id (buyer/seller chỉ được xem chính mình)
 export const getById = async (req: Request, res: Response) => {
   try {
     const targetId = req.params.id;
-    const currentUser = (req as any).user;
+    const currentUser = req.user!;
 
-    // buyer/seller chỉ được xem chính mình
-    if (["buyer", "seller"].includes(currentUser.role) && currentUser.user_id !== targetId) {
-      return res.status(403).json({ message: "Forbidden: cannot view others" });
+    if (currentUser.role !== "admin" && currentUser.user_id !== targetId) {
+      throw forbidden("Không được xem thông tin người khác");
     }
 
     const user = await userService.getById(targetId);
-    if (!user) return res.status(404).json({ message: "Không tìm thấy người dùng" });
+    if (!user) throw notFound("Không tìm thấy người dùng");
 
     res.json({ success: true, data: user });
-  } catch (err: any) {
-    res.status(500).json({ success: false, message: err.message });
+  } catch (err) {
+    sendError(res, err, "message");
   }
 };
 
-// 📌 Tạo user (đăng ký)
+// 📌 Admin tạo user
 export const create = async (req: Request, res: Response) => {
   try {
-    const newUser = await userService.create(req.body);
-    res.json({ success: true, data: newUser });
-  } catch (err: any) {
-    res.status(500).json({ success: false, message: err.message });
+    const newUser = await userService.create(req.body ?? {});
+    res.status(201).json({ success: true, data: newUser });
+  } catch (err) {
+    sendError(res, err, "message");
   }
 };
 
@@ -45,69 +45,50 @@ export const create = async (req: Request, res: Response) => {
 export const update = async (req: Request, res: Response) => {
   try {
     const targetId = req.params.id;
-    const currentUser = (req as any).user;
+    const currentUser = req.user!;
 
-    if (["buyer", "seller"].includes(currentUser.role) && currentUser.user_id !== targetId) {
-      return res.status(403).json({ message: "Forbidden: cannot update others" });
+    let updatedUser;
+    if (currentUser.role === "admin") {
+      updatedUser = await userService.adminUpdate(targetId, req.body ?? {}, currentUser.user_id);
+    } else {
+      if (currentUser.user_id !== targetId) throw forbidden("Không được sửa thông tin người khác");
+      updatedUser = await userService.updateProfile(targetId, req.body ?? {});
     }
 
-    const payload = { ...req.body };
-    // Người dùng thông thường không được phép tự đổi role, mật khẩu hay trạng thái active qua endpoint này
-    if (currentUser.role !== "admin") {
-      delete payload.role;
-      delete payload.password;
-      delete payload.is_active;
-    }
-
-    const updatedUser = await userService.update(targetId, payload);
     res.json({ success: true, data: updatedUser });
-  } catch (err: any) {
-    res.status(500).json({ success: false, message: err.message });
+  } catch (err) {
+    sendError(res, err, "message");
   }
 };
 
 // 📌 Xóa user (admin only)
 export const remove = async (req: Request, res: Response) => {
   try {
-    const deletedUser = await userService.remove(req.params.id);
+    const deletedUser = await userService.remove(req.params.id, req.user!.user_id);
     res.json({ success: true, data: deletedUser });
-  } catch (err: any) {
-    res.status(500).json({ success: false, message: err.message });
+  } catch (err) {
+    sendError(res, err, "message");
   }
 };
 
 // 📌 Lấy thông tin chính user (Profile)
 export const getProfile = async (req: Request, res: Response) => {
   try {
-    const userId = (req as any).user.user_id;
-    const user = await userService.getById(userId);
-    if (!user) return res.status(404).json({ message: "Không tìm thấy người dùng" });
+    const user = await userService.getById(req.user!.user_id);
+    if (!user) throw notFound("Không tìm thấy người dùng");
 
     res.json({ success: true, data: user });
-  } catch (err: any) {
-    res.status(500).json({ success: false, message: err.message });
+  } catch (err) {
+    sendError(res, err, "message");
   }
 };
 
 // 📌 Cập nhật thông tin chính user (Profile)
 export const updateProfile = async (req: Request, res: Response) => {
   try {
-    const userId = (req as any).user.user_id;
-
-    // Chỉ cho phép cập nhật thông tin cá nhân an toàn, chặn tuyệt đối đổi role
-    const { full_name, phone_number, bank_user_name, bank_account, bank_name } = req.body;
-    const safeData: any = {};
-    if (full_name !== undefined) safeData.full_name = full_name;
-    if (phone_number !== undefined) safeData.phone_number = phone_number;
-    if (bank_user_name !== undefined) safeData.bank_user_name = bank_user_name;
-    if (bank_account !== undefined) safeData.bank_account = bank_account;
-    if (bank_name !== undefined) safeData.bank_name = bank_name;
-
-    const updatedUser = await userService.update(userId, safeData);
-
+    const updatedUser = await userService.updateProfile(req.user!.user_id, req.body ?? {});
     res.json({ success: true, data: updatedUser });
-  } catch (err: any) {
-    res.status(500).json({ success: false, message: err.message });
+  } catch (err) {
+    sendError(res, err, "message");
   }
 };
-
