@@ -1,4 +1,5 @@
 import multer from "multer";
+import { badRequest } from "./httpError";
 import path from "path";
 import fs from "fs";
 
@@ -28,15 +29,15 @@ const fileFilter = (_req: any, file: Express.Multer.File, cb: multer.FileFilterC
     const ext = path.extname(file.originalname).toLowerCase();
 
     if (file.fieldname === "thumbnail_url" && !imageExt.includes(ext))
-        return cb(new Error("Ảnh thumbnail không hợp lệ"));
+        return cb(badRequest("Ảnh thumbnail không hợp lệ"));
     if (file.fieldname === "file_url" && !dataExt.includes(ext))
-        return cb(new Error("File dataset không hợp lệ"));
+        return cb(badRequest("File dataset không hợp lệ"));
 
     cb(null, true);
 };
 
 // 🟢 Middleware upload đồng thời 2 file
-export const uploadBoth = multer({ storage, fileFilter }).fields([
+export const uploadBoth = multer({ storage, fileFilter, limits: { fileSize: 100 * 1024 * 1024 } }).fields([
     { name: "thumbnail_url", maxCount: 1 },
     { name: "file_url", maxCount: 1 },
 ]);

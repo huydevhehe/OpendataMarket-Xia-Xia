@@ -82,11 +82,11 @@ async function readJsonPreview(filePath: string, limit: number) {
                         const obj = JSON.parse(line);
                         rows.push(obj);
                         if (rows.length === 1) columns = Object.keys(obj);
-                        if (rows.length >= limit) stream.destroy();
+                        if (rows.length >= limit) { stream.destroy(); break; }
                     } catch { }
                 }
             });
-            stream.on("end", () => resolve({ columns, rows }));
+            stream.on("close", () => resolve({ columns, rows: rows.slice(0, limit) }));
             stream.on("error", reject);
         } else {
             // JSON chuẩn (array hoặc object)
@@ -102,6 +102,8 @@ async function readJsonPreview(filePath: string, limit: number) {
             });
 
             arrayStream.on("end", () => resolve({ columns, rows }));
+            arrayStream.on("close", () => resolve({ columns, rows }));
+            jsonStream.on("error", reject);
             arrayStream.on("error", reject);
         }
     });
