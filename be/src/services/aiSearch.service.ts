@@ -1,7 +1,7 @@
 // be/src/services/aiSearch.service.ts
 import { PrismaClient } from "@prisma/client";
 
-const prisma = new PrismaClient();
+import prisma from "../utils/prisma";
 
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
 const APP_DOMAIN = process.env.APP_DOMAIN || "http://localhost:3000";
