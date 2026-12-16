@@ -28,7 +28,7 @@ const useDatasetsWithFilter = (categoryId: string | null) => {
 };
 
 export function FeaturedDatasets() {
-  const { language } = useLanguage();
+  const { locale: language } = useLanguage();
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const { data: categories = [], isLoading: categoriesLoading } =
     useCategories();

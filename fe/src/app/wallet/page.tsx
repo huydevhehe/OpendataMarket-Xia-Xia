@@ -291,8 +291,6 @@ export default function WalletPage() {
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold">{t("wallet.historyTitle")}</h2>
           </div>
-            </span>
-          </div>
 
           {loading ? (
             <div className="py-10 text-center text-sm text-gray-200">

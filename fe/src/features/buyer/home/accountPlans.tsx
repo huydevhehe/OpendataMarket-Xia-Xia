@@ -11,9 +11,18 @@ import { useLanguage } from "@/context/LanguageContext";
 
 type PlanId = "buyer" | "seller" | "enterprise";
 
+const fadeUp = {
+  hidden: { opacity: 0, y: 50 },
+  visible: (delay: number = 0) => ({
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.8, delay },
+  }),
+};
+
 export default function AccountPlans() {
   const router = useRouter();
-  const { language } = useLanguage();
+  const { locale: language } = useLanguage();
   const [selected, setSelected] = useState<PlanId>("seller");
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
@@ -181,7 +190,7 @@ export default function AccountPlans() {
                 )}
 
                 <Card
-                  onClick={() => setSelected(plan.id)}
+                  onClick={() => setSelected(plan.id as PlanId)}
                   className={`relative p-8 h-full cursor-pointer transition-all duration-300 rounded-3xl border
                     ${
                       isSel
@@ -229,7 +238,7 @@ export default function AccountPlans() {
                   </div>
 
                   <Button
-                    variant={isSel ? "hero" : "outline"}
+                    variant={isSel ? "default" : "outline"}
                     className={`w-full mb-6 text-sm md:text-base ${
                       isSel
                         ? "shadow-[0_0_25px_rgba(168,85,247,0.6)]"

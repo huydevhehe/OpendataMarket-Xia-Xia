@@ -18,7 +18,7 @@ const fadeUp = {
 };
 
 export function HeroSection() {
-  const { language } = useLanguage();
+  const { locale: language } = useLanguage();
 
   const stats = [
     { value: "1,250+", label: language === "zh-TW" ? "精選資料集" : "Datasets" },

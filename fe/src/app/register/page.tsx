@@ -18,7 +18,7 @@ interface RegisterFormData {
 }
 
 export default function RegisterForm() {
-    const { t, language } = useLanguage();
+    const { t, locale: language } = useLanguage();
     const { register, registerLoading } = useAuth();
 
     const [formData, setFormData] = useState<RegisterFormData>({
@@ -60,23 +60,23 @@ export default function RegisterForm() {
     };
 
     const registerFields = [
-        { name: "full_name", label: t.auth.fullName, placeholder: t.auth.fullNamePlaceholder, icon: <FaUser /> },
-        { name: "email", label: t.auth.email, placeholder: t.auth.emailPlaceholder, icon: <FaEnvelope />, type: "email" },
-        { name: "password", label: t.auth.password, placeholder: t.auth.passwordPlaceholder, icon: <FaLock />, type: "password" },
-        { name: "phone_number", label: t.auth.phone, placeholder: t.auth.phonePlaceholder, icon: <FaPhone /> },
-        { name: "bank_name", label: t.auth.bankName, placeholder: "004 臺灣銀行 / 822 中國信託", icon: <FaUniversity /> },
-        { name: "bank_account", label: t.auth.bankAccount, placeholder: "004-xxxx-xxxxxx", icon: <FaUniversity /> },
-        { name: "wallet_address", label: t.auth.walletAddress, placeholder: "0x...", icon: <FaWallet />, optional: true },
+        { name: "full_name", label: t("auth.fullName"), placeholder: t("auth.fullNamePlaceholder"), icon: <FaUser /> },
+        { name: "email", label: t("auth.email"), placeholder: t("auth.emailPlaceholder"), icon: <FaEnvelope />, type: "email" },
+        { name: "password", label: t("auth.password"), placeholder: t("auth.passwordPlaceholder"), icon: <FaLock />, type: "password" },
+        { name: "phone_number", label: t("auth.phone"), placeholder: t("auth.phonePlaceholder"), icon: <FaPhone /> },
+        { name: "bank_name", label: t("auth.bankName"), placeholder: "004 臺灣銀行 / 822 中國信託", icon: <FaUniversity /> },
+        { name: "bank_account", label: t("auth.bankAccount"), placeholder: "004-xxxx-xxxxxx", icon: <FaUniversity /> },
+        { name: "wallet_address", label: t("auth.walletAddress"), placeholder: "0x...", icon: <FaWallet />, optional: true },
     ];
 
     return (
         <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-[#0f0c29] via-[#302b63] to-[#24243e] px-4 py-8">
             <div className="bg-black/50 backdrop-blur-md border border-purple-700 p-8 md:p-10 rounded-2xl shadow-xl w-full max-w-xl animate-fade-in animate-slide-down text-white">
                 <h2 className="text-3xl font-bold text-center mb-2 text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-green-400">
-                    {t.auth.registerTitle}
+                    {t("auth.registerTitle")}
                 </h2>
                 <p className="text-center text-sm text-gray-400 mb-8">
-                    {t.auth.registerSubtitle}
+                    {t("auth.registerSubtitle")}
                 </p>
 
                 <form onSubmit={handleSubmit} className="space-y-5">
@@ -108,11 +108,11 @@ export default function RegisterForm() {
                     >
                         {registerLoading
                             ? (language === "zh-TW" ? "帳號註冊中..." : "Đang đăng ký...")
-                            : t.auth.registerButton}
+                            : t("auth.registerButton")}
                     </button>
                     <div className="text-center pt-2">
                         <a href="/login" className="text-sm text-purple-400 hover:underline">
-                            {t.auth.hasAccount}
+                            {t("auth.hasAccount")}
                         </a>
                     </div>
                 </form>

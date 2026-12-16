@@ -12,7 +12,7 @@ import Navbar from "@/components/navBar";
 import Footer from "@/components/footer";
 
 export default function ProfilePage() {
-  const { t, language } = useLanguage();
+  const { t, locale: language } = useLanguage();
   const [isClient, setIsClient] = useState(false);
   const [token, setToken] = useState<string | null>(null);
 
@@ -89,13 +89,13 @@ export default function ProfilePage() {
   };
 
   const fields = [
-    { key: "full_name", label: t.auth.fullName },
-    { key: "email", label: t.auth.email, disabled: true },
-    { key: "phone_number", label: t.auth.phone },
-    { key: "wallet_address", label: t.auth.walletAddress, disabled: true },
-    { key: "bank_name", label: t.auth.bankName },
-    { key: "bank_user_name", label: t.auth.bankUserName },
-    { key: "bank_account", label: t.auth.bankAccount },
+    { key: "full_name", label: t("auth.fullName") },
+    { key: "email", label: t("auth.email"), disabled: true },
+    { key: "phone_number", label: t("auth.phone") },
+    { key: "wallet_address", label: t("auth.walletAddress"), disabled: true },
+    { key: "bank_name", label: t("auth.bankName") },
+    { key: "bank_user_name", label: t("auth.bankUserName") },
+    { key: "bank_account", label: t("auth.bankAccount") },
   ];
 
   // ✅ Loading state (Skeleton)
@@ -193,12 +193,12 @@ export default function ProfilePage() {
                   <p>
                     {language === "zh-TW" ? (
                       <>
-                        恭喜！您的帳號已<span className="font-semibold">通過賣家身分認證</span>。您現在可以開始刊登並管理您的資料集。
+                        恭喜！您的帳號已<span className="font-semibold">通過賣家身分認證</span>。您現在可以開始刊登並管理您的資料集。若尚未看到賣家功能，請登出後重新登入。
                       </>
                     ) : (
                       <>
                         Tài khoản của bạn đã được{" "}
-                        <span className="font-semibold">xác thực trở thành Seller</span>. Bạn có thể bắt đầu đăng và quản lý dataset.
+                        <span className="font-semibold">xác thực trở thành Seller</span>. Bạn có thể bắt đầu đăng và quản lý dataset. Nếu chưa thấy chức năng Seller, hãy đăng xuất rồi đăng nhập lại.
                       </>
                     )}
                   </p>
@@ -282,7 +282,7 @@ export default function ProfilePage() {
                   onClick={() => setIsEditing(true)}
                   className="px-5 py-2 bg-purple-600 hover:bg-purple-700 rounded-lg font-semibold transition"
                 >
-                  {t.auth.editProfile}
+                  {t("auth.editProfile")}
                 </button>
               ) : (
                 <>
@@ -297,7 +297,7 @@ export default function ProfilePage() {
                   >
                     {updateMutation.isPending
                       ? (language === "zh-TW" ? "儲存中..." : "Đang lưu...")
-                      : t.auth.saveChanges}
+                      : t("auth.saveChanges")}
                   </button>
                   <button
                     onClick={() => {
@@ -306,13 +306,7 @@ export default function ProfilePage() {
                     }}
                     className="px-5 py-2 bg-gray-500 hover:bg-gray-600 rounded-lg font-semibold transition"
                   >
-                    {t.common.cancel}
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-        </main>
+                    {t("common.cancel")}
                   </button>
                 </>
               )}

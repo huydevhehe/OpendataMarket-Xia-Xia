@@ -18,7 +18,7 @@ const fadeUp = {
 };
 
 export function Footer() {
-  const { language } = useLanguage();
+  const { locale: language } = useLanguage();
 
   const productLinks = language === "zh-TW" ? [
     { label: "熱門資料集", href: "#models" },
@@ -232,10 +232,6 @@ export function Footer() {
             </a>
           </div>
         </motion.div>
-      </div>
-    </motion.footer>
-  );
-}
       </div>
     </motion.footer>
   );
