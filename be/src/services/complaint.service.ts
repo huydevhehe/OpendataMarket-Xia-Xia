@@ -1,135 +1,98 @@
-import { PrismaClient,ComplaintStatus  } from "@prisma/client";
-const prisma = new PrismaClient();
+import prisma from "../utils/prisma";
+import { badRequest, conflict, notFound, requireString } from "../utils/httpError";
+import { OPEN_COMPLAINT_STATUSES, refundInTx } from "./escrow.service";
+
+const openStatus = { in: [...OPEN_COMPLAINT_STATUSES] };
 
 // ==================== CREATE ====================
+// Buyer chỉ khiếu nại đơn của chính mình; seller_id lấy từ đơn hàng, không nhận từ client.
+export async function createComplaint(buyerId: string, body: any) {
+  const order_id = requireString(body?.order_id, "Mã đơn hàng", 100);
+  const reason = requireString(body?.reason, "Lý do", 1000);
+  const phone = requireString(body?.phone, "Số điện thoại", 30);
 
-export async function createComplaint(data: {
-  
-    order_id: string;
-    buyer_id: string;
-    seller_id: string;
-    reason: string;
-    phone: string;
-}) {
-    return await prisma.complaint.create({ data });
-}
-
-// ==================== GET BY ORDER ====================
-
-export async function getComplaintByOrder(orderId: string) {
-   console.log("=== SERVICE getComplaintByOrder() ===");
-  console.log("orderId nhận vào:", orderId);
-    return prisma.complaint.findUnique({
-        where: { order_id: orderId },
+  return prisma.$transaction(async (tx) => {
+    const order = await tx.order.findUnique({
+      where: { order_id },
+      include: { dataset: true, complaint: true },
     });
+    if (!order || order.buyer_id !== buyerId) throw notFound("Không tìm thấy đơn hàng của bạn");
+    if (order.complaint) throw conflict("Đơn hàng này đã có khiếu nại");
+
+    // Đóng băng tiền: escrow chuyển sang DISPUTED nên không tự giải ngân
+    const frozen = await tx.escrow.updateMany({
+      where: { order_id, status: "HOLDING" },
+      data: { status: "DISPUTED" },
+    });
+    if (frozen.count !== 1) {
+      throw conflict("Đơn hàng đã giải ngân hoặc đã hoàn tiền, không thể khiếu nại");
+    }
+
+    return tx.complaint.create({
+      data: { order_id, buyer_id: buyerId, seller_id: order.dataset.seller_id, reason, phone },
+    });
+  });
 }
 
 // ==================== SELLER RESPOND ====================
-
-export async function sellerRespond(
-    id: string,
-    action: "COMPENSATED" | "REQUEST_REFUND"
-) {
-    return prisma.complaint.update({
-        where: { id },
-        data: {
-            seller_action: action,
-            status:
-                action === "COMPENSATED"
-                    ? "SELLER_COMPENSATED"
-                    : "SELLER_REFUND",
-        },
-    });
-}
-
-// ==================== ADMIN REFUND ====================
-
-// =================== ADMIN REFUND =======================
-export async function adminRefund(id: string, orderId: string) {
-  console.log("===== ADMIN REFUND START =====");
-  console.log("Complaint ID:", id);
-  console.log("Order ID FE gửi lên:", orderId);
-
-  try {
-    // 1. Tìm escrow theo order_id
-    console.log("Step 1: Tìm escrow theo order_id...");
-    const escrow = await prisma.escrow.findFirst({
-       where: { escrow_id: orderId }, 
-    });
-
-    console.log("Escrow found:", escrow);
-
-    if (!escrow) {
-      console.log("❌ Lỗi: Escrow không tồn tại");
-      throw new Error("Escrow not found");
-    }
-
-    console.log("Escrow status:", escrow.status);
-
-    // 2. Không cho refund nếu escrow đã RELEASED (seller đã nhận tiền)
-    if (escrow.status === "RELEASED") {
-      console.log("❌ Lỗi: Escrow đã RELEASED → không thể hoàn tiền");
-      throw new Error("Escrow already released, cannot refund");
-    }
-
-    // 3. Hoàn tiền cho buyer
-    console.log("Step 3: Hoàn tiền cho buyer...");
-    console.log("Refunding amount:", escrow.amount);
-
-    const updateBuyer = await prisma.wallet.update({
-      where: { user_id: escrow.buyer_id },
-      data: { balance: { increment: escrow.amount } },
-    });
-    const buyerWallet = await prisma.wallet.findUnique({
-  where: { user_id: escrow.buyer_id },
-});
-
-if (!buyerWallet) {
-  throw new Error("Buyer wallet not found");
-}
-
-// 3.1 Ghi log giao dịch ví (refund cho buyer)
-await prisma.walletTransaction.create({
-  data: {
-    wallet_id: buyerWallet.wallet_id,
-    type: "ADJUST",              // hoặc tạo TYPE mới "REFUND"
-    status: "COMPLETED",
-    amount: escrow.amount,       // tiền + vào ví
-    description: `Admin hoàn tiền đơn hàng ${escrow.order_id}`,
-    ref_order_id: escrow.order_id,
-  },
-});
-    console.log("Buyer wallet updated:", updateBuyer);
-
-    // 4. Đánh dấu escrow REFUNDED
-    console.log("Step 4: Cập nhật escrow là REFUNDED...");
-    const updateEscrow = await prisma.escrow.update({
-      where: { escrow_id: escrow.escrow_id },
-      data: { status: "REFUNDED" },
-    });
-
-    console.log("Escrow updated:", updateEscrow);
-
-    // 5. Cập nhật complaint
-    console.log("Step 5: Cập nhật complaint ADMIN_REFUNDED...");
-    const updateComplaint = await prisma.complaint.update({
-      where: { id },
-      data: { status: "ADMIN_REFUNDED" },
-    });
-
-    console.log("Complaint updated:", updateComplaint);
-
-    console.log("===== ADMIN REFUND SUCCESS =====");
-    return updateComplaint;
-
-  } catch (err: any) {
-    console.error("===== ADMIN REFUND ERROR =====");
-    console.error("Error message:", err.message);
-    console.error("Full error:", err);
-    throw err;
+export async function sellerRespond(id: string, sellerId: string, action: unknown) {
+  if (action !== "COMPENSATED" && action !== "REQUEST_REFUND") {
+    throw badRequest("Hành động không hợp lệ");
   }
+
+  const updated = await prisma.complaint.updateMany({
+    where: { id, seller_id: sellerId, status: "PENDING" },
+    data: {
+      seller_action: action,
+      status: action === "COMPENSATED" ? "SELLER_COMPENSATED" : "SELLER_REFUND",
+    },
+  });
+  if (updated.count !== 1) {
+    const current = await prisma.complaint.findUnique({ where: { id } });
+    if (!current || current.seller_id !== sellerId) throw notFound("Không tìm thấy khiếu nại");
+    throw conflict("Khiếu nại này đã được phản hồi hoặc đã xử lý");
+  }
+  return prisma.complaint.findUniqueOrThrow({ where: { id } });
 }
 
+// ==================== ADMIN ====================
+async function claimComplaint(
+  tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+  id: string,
+  status: "ADMIN_REFUNDED" | "ADMIN_CLOSED",
+) {
+  // Luôn khoá escrow trước rồi mới tới complaint (cùng thứ tự với giải ngân / hoàn tiền) để không deadlock
+  await tx.$queryRaw`SELECT 1 FROM "Escrow" e JOIN "Complaint" c ON c.order_id = e.order_id WHERE c.id = ${id} FOR UPDATE OF e`;
+  const claimed = await tx.complaint.updateMany({ where: { id, status: openStatus }, data: { status } });
+  if (claimed.count !== 1) {
+    if (!(await tx.complaint.findUnique({ where: { id } }))) throw notFound("Không tìm thấy khiếu nại");
+    throw conflict("Khiếu nại này đã được xử lý");
+  }
+  return tx.complaint.findUniqueOrThrow({ where: { id } });
+}
+
+// Escrow luôn lấy theo đơn của khiếu nại, không nhận escrow_id từ client
+export async function adminRefund(id: string) {
+  return prisma.$transaction(async (tx) => {
+    const complaint = await claimComplaint(tx, id, "ADMIN_REFUNDED");
+    const escrow = await tx.escrow.findUnique({ where: { order_id: complaint.order_id } });
+    if (!escrow) throw conflict("Đơn hàng này không có tiền đang giữ để hoàn");
+    await refundInTx(tx, escrow.escrow_id, "Hoàn tiền theo khiếu nại");
+    return complaint;
+  });
+}
+
+export async function adminCloseComplaint(id: string) {
+  return prisma.$transaction(async (tx) => {
+    const complaint = await claimComplaint(tx, id, "ADMIN_CLOSED");
+    // Bỏ đóng băng: tiền tiếp tục giữ tới hạn rồi giải ngân như bình thường
+    await tx.escrow.updateMany({
+      where: { order_id: complaint.order_id, status: "DISPUTED" },
+      data: { status: "HOLDING" },
+    });
+    return complaint;
+  });
+}
 
 // Lấy khiếu nại cho Seller
 export async function getComplaintsForSeller(sellerId: string) {
@@ -144,44 +107,13 @@ export async function getComplaintsForSeller(sellerId: string) {
   });
 }
 
-
-
-// ==================== ADMIN CLOSE ====================
-
-export async function adminCloseComplaint(id: string) {
-    return prisma.complaint.update({
-        where: { id },
-        data: { status: "ADMIN_CLOSED" },
-    });
-}
-export async function getAllComplaints() {
-  return prisma.complaint.findMany({
-    orderBy: { created_at: "desc" },
-  });
-}
 export async function getAdminComplaints() {
   return prisma.complaint.findMany({
     orderBy: { created_at: "desc" },
     include: {
-      buyer: {
-        select: { full_name: true, email: true }
-      },
-      seller: {
-        select: { full_name: true, email: true }
-      },
-      order: {
-  include: {
-    escrow: true
-  }
-}
-
-    }
-  });
-}
-
-export async function updateComplaintStatus(id: string, status: ComplaintStatus) {
-  return prisma.complaint.update({
-    where: { id },
-    data: { status }
+      buyer: { select: { full_name: true, email: true } },
+      seller: { select: { full_name: true, email: true } },
+      order: { include: { escrow: true, dataset: { select: { title: true } } } },
+    },
   });
 }

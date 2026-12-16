@@ -1,359 +1,241 @@
 import {
-  PrismaClient,
+  EscrowStatus,
+  Prisma,
   WalletTxType,
   WalletTxStatus,
 } from "@prisma/client";
+import prisma from "../utils/prisma";
+import { badRequest, conflict, notFound } from "../utils/httpError";
 
-const prisma = new PrismaClient();
+export const OPEN_COMPLAINT_STATUSES = ["PENDING", "SELLER_COMPENSATED", "SELLER_REFUND"] as const;
 
-export type EscrowStatus =
-  | "HOLDING"
-  | "RELEASED"
-  | "DISPUTED"
-  | "REFUNDED"
-  | "CANCELLED";
+const listInclude = {
+  order: {
+    include: {
+      dataset: { select: { dataset_id: true, title: true } },
+      buyer: { select: { full_name: true, email: true } },
+    },
+  },
+  buyer: { select: { full_name: true, email: true } },
+  seller: { select: { full_name: true, email: true } },
+} satisfies Prisma.EscrowInclude;
 
-/**
- * Seller xem các escrow của mình
- */
+type EscrowWithRelations = Prisma.EscrowGetPayload<{ include: typeof listInclude }>;
 
+const toDto = (e: EscrowWithRelations) => ({
+  escrow_id: e.escrow_id,
+  order_id: e.order_id,
+  amount: e.amount,
+  status: e.status,
+  release_at: e.release_at,
+  created_at: e.created_at,
+  released_at: e.released_at,
+  release_note: e.release_note,
+  extend_note: e.extend_note,
+  buyer: e.buyer,
+  seller: e.seller,
+  dataset: e.order?.dataset ?? null,
+});
+
+/** Seller xem các escrow của mình */
 export async function getEscrowForSeller(sellerId: string) {
   const list = await prisma.escrow.findMany({
     where: { seller_id: sellerId },
     orderBy: { created_at: "desc" },
-    include: {
-      // Lấy order kèm dataset + buyer để FE dùng
-      order: {
-        include: {
-          dataset: {
-            select: {
-              dataset_id: true,
-              title: true,
-            },
-          },
-          buyer: {
-            select: {
-              full_name: true,
-              email: true,
-            },
-          },
-        },
-      },
-
-      // Lấy thông tin buyer/seller gắn trực tiếp với escrow
-      buyer: {
-        select: {
-          full_name: true,
-          email: true,
-        },
-      },
-      seller: {
-        select: {
-          full_name: true,
-          email: true,
-        },
-      },
-    },
+    include: listInclude,
   });
-
-  return list.map((e) => ({
-    escrow_id: e.escrow_id,
-    order_id: e.order_id,
-    amount: e.amount,
-    status: e.status as EscrowStatus,
-    release_at: e.release_at,
-    created_at: e.created_at,
-    released_at: e.released_at,
-    buyer: e.buyer,
-    seller: e.seller,
-    dataset: e.order?.dataset ?? null,
-  }));
+  return list.map(toDto);
 }
 
-/**
- * Admin: lấy toàn bộ escrow
- */
+/** Admin: lấy toàn bộ escrow */
 export async function getAllEscrowForAdmin() {
   const list = await prisma.escrow.findMany({
     orderBy: { created_at: "desc" },
-    include: {
-      order: {
-        include: {
-          dataset: {
-            select: {
-              dataset_id: true,
-              title: true,
-            },
-          },
-          buyer: {
-            select: {
-              full_name: true,
-              email: true,
-            },
-          },
-        },
-      },
-      buyer: {
-        select: {
-          full_name: true,
-          email: true,
-        },
-      },
-      seller: {
-        select: {
-          full_name: true,
-          email: true,
-        },
-      },
+    include: listInclude,
+  });
+  return list.map(toDto);
+}
+
+/**
+ * Đổi trạng thái escrow bằng một lệnh UPDATE có điều kiện.
+ * Đây là "khoá": nhiều request song song thì chỉ một request đổi được và được phép đụng vào ví.
+ */
+async function claimEscrow(
+  tx: Prisma.TransactionClient,
+  where: Prisma.EscrowWhereInput & { escrow_id: string },
+  to: EscrowStatus,
+  note: string | null | undefined,
+) {
+  const claimed = await tx.escrow.updateMany({
+    where,
+    data: { status: to, released_at: new Date(), release_note: note || undefined },
+  });
+  if (claimed.count !== 1) {
+    const current = await tx.escrow.findUnique({ where: { escrow_id: where.escrow_id } });
+    if (!current) throw notFound("Escrow không tồn tại");
+    throw conflict("Escrow đã được xử lý hoặc không còn ở trạng thái cho phép");
+  }
+  return tx.escrow.findUniqueOrThrow({ where: { escrow_id: where.escrow_id } });
+}
+
+async function takeFromPending(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  amount: number,
+  addToBalance: boolean,
+) {
+  const moved = await tx.wallet.updateMany({
+    where: { user_id: userId, pending_balance: { gte: amount } },
+    data: {
+      pending_balance: { decrement: amount },
+      ...(addToBalance ? { balance: { increment: amount } } : {}),
+    },
+  });
+  if (moved.count !== 1) throw conflict("Số tiền đang giữ của seller không đủ, cần kiểm tra lại ví");
+  return tx.wallet.findUniqueOrThrow({ where: { user_id: userId } });
+}
+
+/** Giải ngân cho seller: pending_balance -> balance */
+export async function releaseInTx(
+  tx: Prisma.TransactionClient,
+  escrowId: string,
+  note: string | null | undefined,
+  where: Prisma.EscrowWhereInput = { status: { in: ["HOLDING", "DISPUTED"] } },
+) {
+  const escrow = await claimEscrow(tx, { ...where, escrow_id: escrowId }, "RELEASED", note);
+  const wallet = await takeFromPending(tx, escrow.seller_id, escrow.amount, true);
+
+  await tx.walletTransaction.create({
+    data: {
+      wallet_id: wallet.wallet_id,
+      type: WalletTxType.ESCROW_RELEASE,
+      status: WalletTxStatus.COMPLETED,
+      amount: escrow.amount,
+      description: `Giải ngân escrow cho order ${escrow.order_id}`,
+      ref_order_id: escrow.order_id,
     },
   });
 
-  return list.map((e) => ({
-    escrow_id: e.escrow_id,
-    order_id: e.order_id,
-    amount: e.amount,
-    status: e.status as EscrowStatus,
-    release_at: e.release_at,
-    created_at: e.created_at,
-    released_at: e.released_at,
-    buyer: e.buyer,
-    seller: e.seller,
-    dataset: e.order?.dataset ?? null,
-  }));
-}
-
-/**
- * Admin: giải ngân cho seller
- * - Giảm pending_balance
- * - Tăng balance
- * - Log WalletTransaction loại ESCROW_RELEASE
- */
-export async function adminReleaseEscrow(
-  escrowId: string,
-  note?: string | null
-) {
-  return prisma.$transaction(async (tx) => {
-    // 1. Lấy escrow
-    const escrow = await tx.escrow.findUnique({
-      where: { escrow_id: escrowId },
-    });
-
-    if (!escrow) {
-      throw new Error("Escrow không tồn tại");
-    }
-
-    if (escrow.status !== "HOLDING") {
-      throw new Error("Chỉ escrow đang giam mới được giải ngân");
-    }
-
-    // 2. Lấy ví seller
-    let sellerWallet = await tx.wallet.findUnique({
-      where: { user_id: escrow.seller_id },
-    });
-
-    if (!sellerWallet) {
-      // Trường hợp hiếm, nhưng để chắc ăn thì tạo ví cho seller
-      sellerWallet = await tx.wallet.create({
-        data: { user_id: escrow.seller_id },
-      });
-    }
-
-    if (sellerWallet.pending_balance < escrow.amount) {
-      throw new Error("pending_balance của seller không đủ để giải ngân");
-    }
-
-    // 3. Chuyển tiền từ pending_balance -> balance
-    const updatedWallet = await tx.wallet.update({
-      where: { wallet_id: sellerWallet.wallet_id },
-      data: {
-        pending_balance: { decrement: escrow.amount },
-        balance: { increment: escrow.amount },
-      },
-    });
-
-    // 4. Log transaction ESCROW_RELEASE
-    await tx.walletTransaction.create({
-      data: {
-        wallet_id: updatedWallet.wallet_id,
-        type: WalletTxType.ESCROW_RELEASE,
-        status: WalletTxStatus.COMPLETED,
-        amount: escrow.amount,
-        description: `Giải ngân escrow cho order ${escrow.order_id}`,
-        ref_order_id: escrow.order_id,
-      },
-    });
-
-    // 5. Cập nhật trạng thái escrow
-    const updatedEscrow = await tx.escrow.update({
-      where: { escrow_id: escrowId },
-      data: {
-        status: "RELEASED",
-        released_at: new Date(),
-        release_note: note ?? undefined,
-      },
-    });
-
-    return updatedEscrow;
-  });
-}
-
-/**
- * Admin: hoàn tiền cho buyer
- * - Giảm pending_balance của seller (nếu đang giữ tiền escrow)
- * - Cộng lại balance cho buyer
- * - Log WalletTransaction loại ESCROW_REFUND cho cả 2 bên
- */
-export async function adminRefundEscrow(
-  escrowId: string,
-  note?: string | null
-) {
-  return prisma.$transaction(async (tx) => {
-    // 1. Lấy escrow
-    const escrow = await tx.escrow.findUnique({
-      where: { escrow_id: escrowId },
-    });
-
-    if (!escrow) {
-      throw new Error("Escrow không tồn tại");
-    }
-
-    if (escrow.status !== "HOLDING") {
-      throw new Error("Chỉ escrow đang giam mới được hoàn tiền");
-    }
-
-    // 2. Xử lý ví seller: giảm pending_balance, log ESCROW_REFUND (âm tiền)
-    let sellerWallet = await tx.wallet.findUnique({
-      where: { user_id: escrow.seller_id },
-    });
-
-    if (sellerWallet) {
-      if (sellerWallet.pending_balance < escrow.amount) {
-        throw new Error("pending_balance của seller không đủ để hoàn tiền");
-      }
-
-      sellerWallet = await tx.wallet.update({
-        where: { wallet_id: sellerWallet.wallet_id },
-        data: {
-          pending_balance: { decrement: escrow.amount },
-        },
-      });
-
-      await tx.walletTransaction.create({
-        data: {
-          wallet_id: sellerWallet.wallet_id,
-          type: WalletTxType.ESCROW_REFUND,
-          status: WalletTxStatus.COMPLETED,
-          amount: -escrow.amount,
-          description: `Hoàn tiền cho buyer từ escrow order ${escrow.order_id}`,
-          ref_order_id: escrow.order_id,
-        },
-      });
-    }
-
-    // 3. Xử lý ví buyer: tăng balance, log ESCROW_REFUND (dương tiền)
-    let buyerWallet = await tx.wallet.findUnique({
-      where: { user_id: escrow.buyer_id },
-    });
-
-    if (!buyerWallet) {
-      buyerWallet = await tx.wallet.create({
-        data: { user_id: escrow.buyer_id },
-      });
-    }
-
-    await tx.wallet.update({
-      where: { wallet_id: buyerWallet.wallet_id },
-      data: {
-        balance: { increment: escrow.amount },
-      },
-    });
-
-    await tx.walletTransaction.create({
-      data: {
-        wallet_id: buyerWallet.wallet_id,
-        type: WalletTxType.ESCROW_REFUND,
-        status: WalletTxStatus.COMPLETED,
-        amount: escrow.amount,
-        description: `Nhận hoàn tiền escrow cho order ${escrow.order_id}`,
-        ref_order_id: escrow.order_id,
-      },
-    });
-
-    // 4. Cập nhật trạng thái escrow
-    const updatedEscrow = await tx.escrow.update({
-      where: { escrow_id: escrowId },
-      data: {
-        status: "REFUNDED",
-        released_at: new Date(),
-        release_note: note ?? undefined,
-      },
-    });
-
-    return updatedEscrow;
-  });
-}
-
-
-/**
- * Admin: gia hạn thời gian giam
- */
-export async function adminExtendEscrow(
-  escrowId: string,
-  extraDays: number,
-  note?: string | null
-) {
-  const escrow = await prisma.escrow.findUnique({
-    where: { escrow_id: escrowId },
+  // Admin giải ngân đơn đang khiếu nại nghĩa là bác khiếu nại
+  await tx.complaint.updateMany({
+    where: { order_id: escrow.order_id, status: { in: [...OPEN_COMPLAINT_STATUSES] } },
+    data: { status: "ADMIN_CLOSED" },
   });
 
-  if (!escrow) {
-    throw new Error("Escrow không tồn tại");
+  return escrow;
+}
+
+/** Hoàn tiền cho buyer, đồng thời thu hồi quyền tải dataset */
+export async function refundInTx(
+  tx: Prisma.TransactionClient,
+  escrowId: string,
+  note: string | null | undefined,
+) {
+  const escrow = await claimEscrow(
+    tx,
+    { escrow_id: escrowId, status: { in: ["HOLDING", "DISPUTED"] } },
+    "REFUNDED",
+    note,
+  );
+  const sellerWallet = await takeFromPending(tx, escrow.seller_id, escrow.amount, false);
+
+  await tx.walletTransaction.create({
+    data: {
+      wallet_id: sellerWallet.wallet_id,
+      type: WalletTxType.ESCROW_REFUND,
+      status: WalletTxStatus.COMPLETED,
+      amount: -escrow.amount,
+      description: `Hoàn tiền cho buyer từ escrow order ${escrow.order_id}`,
+      ref_order_id: escrow.order_id,
+    },
+  });
+
+  const buyerWallet = await tx.wallet.upsert({
+    where: { user_id: escrow.buyer_id },
+    create: { user_id: escrow.buyer_id, balance: escrow.amount },
+    update: { balance: { increment: escrow.amount } },
+  });
+
+  await tx.walletTransaction.create({
+    data: {
+      wallet_id: buyerWallet.wallet_id,
+      type: WalletTxType.ESCROW_REFUND,
+      status: WalletTxStatus.COMPLETED,
+      amount: escrow.amount,
+      description: `Nhận hoàn tiền escrow cho order ${escrow.order_id}`,
+      ref_order_id: escrow.order_id,
+    },
+  });
+
+  await tx.order.update({ where: { order_id: escrow.order_id }, data: { status: "refunded" } });
+  await tx.complaint.updateMany({
+    where: { order_id: escrow.order_id, status: { in: [...OPEN_COMPLAINT_STATUSES] } },
+    data: { status: "ADMIN_REFUNDED" },
+  });
+
+  return escrow;
+}
+
+export async function adminReleaseEscrow(escrowId: string, note?: string | null) {
+  return prisma.$transaction((tx) => releaseInTx(tx, escrowId, note));
+}
+
+export async function adminRefundEscrow(escrowId: string, note?: string | null) {
+  return prisma.$transaction((tx) => refundInTx(tx, escrowId, note));
+}
+
+/** Admin: gia hạn thời gian giam (1–30 ngày) */
+export async function adminExtendEscrow(escrowId: string, extraDays: number, note?: string | null) {
+  if (!Number.isInteger(extraDays) || extraDays < 1 || extraDays > 30) {
+    throw badRequest("Số ngày gia hạn phải là số nguyên từ 1 đến 30");
   }
 
-  const baseReleaseAt = escrow.release_at ?? escrow.created_at;
-  const newReleaseAt = new Date(
-    baseReleaseAt.getTime() + extraDays * 24 * 60 * 60 * 1000
-  );
+  return prisma.$transaction(async (tx) => {
+    const escrow = await tx.escrow.findUnique({ where: { escrow_id: escrowId } });
+    if (!escrow) throw notFound("Escrow không tồn tại");
 
-  return prisma.escrow.update({
-    where: { escrow_id: escrowId },
-    data: {
-      release_at: newReleaseAt,
-    },
+    const entry = note ? `[+${extraDays} ngày] ${note}` : `[+${extraDays} ngày]`;
+    const updated = await tx.escrow.updateMany({
+      where: { escrow_id: escrowId, status: { in: ["HOLDING", "DISPUTED"] }, release_at: escrow.release_at },
+      data: {
+        release_at: new Date(escrow.release_at.getTime() + extraDays * 24 * 60 * 60 * 1000),
+        extend_note: escrow.extend_note ? `${escrow.extend_note}\n${entry}` : entry,
+      },
+    });
+    if (updated.count !== 1) throw conflict("Chỉ gia hạn được escrow đang giam hoặc đang khiếu nại");
+
+    return tx.escrow.findUniqueOrThrow({ where: { escrow_id: escrowId } });
   });
 }
 
 /**
- * Tự động quét và giải ngân các Escrow đã hết hạn giam (release_at <= now())
- * và đang ở trạng thái HOLDING.
+ * Tự động giải ngân escrow HOLDING đã hết hạn.
+ * Escrow đang khiếu nại có status DISPUTED nên không bị quét.
  */
 export async function autoReleaseExpiredEscrows() {
   try {
-    const now = new Date();
-    const expiredEscrows = await prisma.escrow.findMany({
-      where: {
-        status: "HOLDING",
-        release_at: { lte: now },
-      },
+    const expired = await prisma.escrow.findMany({
+      where: { status: "HOLDING", release_at: { lte: new Date() } },
+      select: { escrow_id: true },
     });
 
-    if (expiredEscrows.length === 0) return 0;
-
-    console.log(`[AutoEscrow] Tìm thấy ${expiredEscrows.length} escrow đến hạn giải ngân...`);
-
     let count = 0;
-    for (const escrow of expiredEscrows) {
+    for (const { escrow_id } of expired) {
       try {
-        await adminReleaseEscrow(escrow.escrow_id, "Hệ thống tự động giải ngân sau khi hết thời gian giam giữ (3 ngày)");
+        // Kiểm tra lại hạn ngay trong lệnh giành quyền, phòng khi admin vừa gia hạn
+        await prisma.$transaction((tx) =>
+          releaseInTx(tx, escrow_id, "Hệ thống tự động giải ngân sau khi hết thời gian giam giữ", {
+            status: "HOLDING",
+            release_at: { lte: new Date() },
+          }),
+        );
         count++;
       } catch (err) {
-        console.error(`[AutoEscrow] Lỗi giải ngân tự động cho escrow ${escrow.escrow_id}:`, err);
+        console.error(`[AutoEscrow] Lỗi giải ngân tự động cho escrow ${escrow_id}:`, err);
       }
     }
 
-    if (count > 0) {
-      console.log(`[AutoEscrow] Đã tự động giải ngân thành công ${count} escrow.`);
-    }
+    if (count > 0) console.log(`[AutoEscrow] Đã tự động giải ngân thành công ${count} escrow.`);
     return count;
   } catch (error) {
     console.error("[AutoEscrow] Lỗi quét giải ngân tự động:", error);
