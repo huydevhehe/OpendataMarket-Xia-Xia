@@ -48,8 +48,17 @@ Thumbs.db
 .idea/
 
 FLOW_SUMMARY.md
+
+# =========================
+# HANDOFF / DEMO DATA (gửi riêng, không push)
+# =========================
+handoff/
 # =========================
 # HISTORY / CACHE
 # =========================
 .history/
 .cache/
+
+# Local build info and database backups
+*.tsbuildinfo
+docs/admin-test/backup/
