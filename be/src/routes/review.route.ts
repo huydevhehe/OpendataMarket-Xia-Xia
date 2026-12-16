@@ -4,6 +4,9 @@ import * as controller from "../controllers/review.controller";
 
 const router = Router();
 
+// Seller/Admin: danh sách review của mình
+router.get("/", verifyToken, requireRole(["seller", "admin"]), controller.getForOwner);
+
 // Lấy review theo dataset
 router.get("/dataset/:datasetId", controller.getByDataset);
 

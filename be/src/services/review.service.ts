@@ -1,5 +1,23 @@
-import { PrismaClient } from "@prisma/client";
-const prisma = new PrismaClient();
+import prisma from "../utils/prisma";
+import { badRequest, optionalString, requireString } from "../utils/httpError";
+
+const parseRating = (value: unknown) => {
+  const rating = Number(value);
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw badRequest("Rating phải từ 1 đến 5");
+  return rating;
+};
+
+// Seller xem review trên các dataset của mình, admin xem tất cả
+export const getForOwner = async (user: { user_id: string; role: string }) => {
+  return await prisma.review.findMany({
+    where: user.role === "admin" ? {} : { dataset: { seller_id: user.user_id } },
+    include: {
+      buyer: { select: { full_name: true } },
+      dataset: { select: { title: true } },
+    },
+    orderBy: { created_at: "desc" },
+  });
+};
 
 // Lấy review theo dataset
 export const getByDataset = async (datasetId: string) => {
@@ -7,7 +25,7 @@ export const getByDataset = async (datasetId: string) => {
     where: { dataset_id: datasetId },
     include: {
       buyer: {
-        select: { full_name: true, email: true }
+        select: { full_name: true }
       }
     },
     orderBy: { created_at: "desc" }
@@ -23,11 +41,9 @@ export const getById = async (id: string) => {
 
 // Buyer tạo review
 export const create = async (buyerId: string, data: any) => {
-  const { dataset_id, rating, comment } = data;
-
-  if (rating < 1 || rating > 5) {
-    throw new Error("Rating phải từ 1 đến 5");
-  }
+  const dataset_id = requireString(data?.dataset_id, "dataset_id", 100);
+  const rating = parseRating(data?.rating);
+  const comment = optionalString(data?.comment, "Nhận xét", 2000);
 
   // Buyer phải có order COMPLETED hoặc RELEASED
 const order = await prisma.order.findFirst({
@@ -76,7 +92,10 @@ export const update = async (buyerId: string, reviewId: string, data: any) => {
 
   return await prisma.review.update({
     where: { review_id: reviewId },
-    data
+    data: {
+      ...(data?.rating !== undefined ? { rating: parseRating(data.rating) } : {}),
+      comment: optionalString(data?.comment, "Nhận xét", 2000),
+    },
   });
 };
 
@@ -119,6 +138,6 @@ export const reply = async (sellerId: string, reviewId: string, reply: string) =
 
   return await prisma.review.update({
     where: { review_id: reviewId },
-    data: { reply }
+    data: { reply: requireString(reply, "Nội dung trả lời", 2000) }
   });
 };

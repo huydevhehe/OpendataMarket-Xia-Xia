@@ -1,13 +1,14 @@
 import { Request, Response } from "express";
-import * as categoryService from "../services/category.service";
+import * as categoryService from "../services/Category.service";
+import { sendError } from "../utils/httpError";
 
 // Tạo category
 export const create = async (req: Request, res: Response) => {
   try {
     const category = await categoryService.create(req.body);
     res.json(category);
-  } catch (err: any) {
-    res.status(400).json({ error: err.message });
+  } catch (err) {
+    sendError(res, err);
   }
 };
 
@@ -29,8 +30,8 @@ export const update = async (req: Request, res: Response) => {
   try {
     const category = await categoryService.update(req.params.id, req.body);
     res.json(category);
-  } catch (err: any) {
-    res.status(400).json({ error: err.message });
+  } catch (err) {
+    sendError(res, err);
   }
 };
 
@@ -39,7 +40,7 @@ export const remove = async (req: Request, res: Response) => {
   try {
     await categoryService.remove(req.params.id);
     res.json({ message: "Deleted successfully" });
-  } catch (err: any) {
-    res.status(400).json({ error: err.message });
+  } catch (err) {
+    sendError(res, err);
   }
 };

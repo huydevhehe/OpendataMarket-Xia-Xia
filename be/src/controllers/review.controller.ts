@@ -1,6 +1,14 @@
 import { Request, Response } from "express";
 import * as reviewService from "../services/review.service";
 
+export const getForOwner = async (req: Request, res: Response) => {
+  try {
+    res.json(await reviewService.getForOwner(req.user as any));
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+};
+
 export const getByDataset = async (req: Request, res: Response) => {
   try {
     const data = await reviewService.getByDataset(req.params.datasetId);
