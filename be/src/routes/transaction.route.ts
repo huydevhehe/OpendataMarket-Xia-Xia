@@ -1,5 +1,5 @@
 import { Router } from "express";
-import * as transactionController from "../controllers/transaction.controller";
+import * as transactionController from "../controllers/Transaction.controller";
 import { verifyToken, requireRole } from "../middleware/VerifyToken";
 
 const router = Router();
@@ -11,7 +11,7 @@ router.get("/", verifyToken, requireRole(["admin"]), transactionController.getAl
 router.get("/:id", verifyToken, requireRole(["buyer", "seller", "admin"]), transactionController.getById);
 
 // CREATE transaction (buyer)
-router.post("/", verifyToken, transactionController.create);
+router.post("/", verifyToken, requireRole(["seller", "admin"]), transactionController.create);
 
 // UPDATE transaction (admin only)
 router.put("/:id", verifyToken, requireRole(["admin"]), transactionController.update);

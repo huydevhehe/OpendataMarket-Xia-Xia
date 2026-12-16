@@ -1,7 +1,14 @@
-import { PrismaClient } from "@prisma/client";
+import { ConfirmStatus } from "@prisma/client";
 import { UserPayload } from "../middleware/VerifyToken";
+import prisma from "../utils/prisma";
+import { badRequest, forbidden, notFound, optionalString, requireString } from "../utils/httpError";
 
-const prisma = new PrismaClient();
+const parseStatus = (value: unknown): ConfirmStatus => {
+  if (value !== "waiting" && value !== "confirmed" && value !== "failed") {
+    throw badRequest("Trạng thái giao dịch không hợp lệ");
+  }
+  return value;
+};
 
 // Lấy tất cả transaction
 export const getAll = async () => {
@@ -12,61 +19,50 @@ export const getAll = async () => {
 export const getById = async (id: string, user: UserPayload) => {
   const txn = await prisma.transaction.findUnique({
     where: { transaction_id: id },
-    include: {
-      order: {
-        include: { dataset: true },
-      },
-    },
+    include: { order: { include: { dataset: true } } },
   });
 
-  if (!txn) throw new Error("Transaction not found");
-
-  if (user.role === "buyer" && txn.order.buyer_id !== user.user_id) {
-    throw new Error("Not allowed");
-  }
-
-  if (user.role === "seller" && txn.order.dataset.seller_id !== user.user_id) {
-    throw new Error("Not allowed");
-  }
+  if (!txn) throw notFound("Transaction not found");
+  if (user.role === "buyer" && txn.order.buyer_id !== user.user_id) throw forbidden("Not allowed");
+  if (user.role === "seller" && txn.order.dataset.seller_id !== user.user_id) throw forbidden("Not allowed");
 
   return txn;
 };
 
-// Tạo transaction (buyer)
-export const create = async (data: any) => {
-  // gắn buyer_id gián tiếp qua order
-  const order = await prisma.order.findUnique({
-    where: { order_id: data.order_id },
+// Tạo transaction: seller của dataset hoặc admin
+export const create = async (data: any, user: UserPayload) => {
+  const order_id = requireString(data?.order_id, "order_id", 100);
+  const order = await prisma.order.findUnique({ where: { order_id }, include: { dataset: true } });
+
+  if (!order) throw notFound("Order not found");
+  if (user.role !== "admin" && order.dataset.seller_id !== user.user_id) throw forbidden("Not allowed");
+
+  return await prisma.transaction.create({
+    data: {
+      order_id,
+      status: data.status === undefined ? "waiting" : parseStatus(data.status),
+      bank_ref: optionalString(data.bank_ref, "bank_ref", 200),
+      tx_hash: optionalString(data.tx_hash, "tx_hash", 200),
+    },
   });
-
-  if (!order) throw new Error("Order not found");
-  // if (order.buyer_id !== buyerId) throw new Error("Not allowed");
-
-  return await prisma.transaction.create({ data });
 };
 
-// Cập nhật transaction (seller xác nhận, admin toàn quyền)
-export const update = async (id: string, data: any, user: UserPayload) => {
-  const txn = await prisma.transaction.findUnique({
-    where: { transaction_id: id },
-    include: { order: { include: { dataset: true } } },
-  });
-
-  if (!txn) throw new Error("Transaction not found");
-
-  if (user.role === "seller" && txn.order.dataset.seller_id !== user.user_id) {
-    throw new Error("Not allowed");
+// Cập nhật transaction (admin)
+export const update = async (id: string, data: any) => {
+  if (!(await prisma.transaction.findUnique({ where: { transaction_id: id } }))) {
+    throw notFound("Transaction not found");
   }
-
   return await prisma.transaction.update({
     where: { transaction_id: id },
-    data,
+    data: {
+      status: data?.status === undefined ? undefined : parseStatus(data.status),
+      bank_ref: optionalString(data?.bank_ref, "bank_ref", 200),
+      tx_hash: optionalString(data?.tx_hash, "tx_hash", 200),
+    },
   });
 };
 
 // Xóa transaction (admin)
 export const remove = async (id: string) => {
-  return await prisma.transaction.delete({
-    where: { transaction_id: id },
-  });
+  return await prisma.transaction.delete({ where: { transaction_id: id } });
 };

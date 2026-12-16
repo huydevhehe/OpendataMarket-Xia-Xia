@@ -1,56 +1,49 @@
-import { Request, Response } from "express";
-import * as transactionService from "../services/transaction.service";
+import { Response } from "express";
+import * as transactionService from "../services/Transaction.service";
 import { AuthRequest } from "../middleware/VerifyToken";
+import { sendError } from "../utils/httpError";
 
 // 📌 Lấy tất cả transaction
-export const getAll = async (req: AuthRequest, res: Response) => {
+export const getAll = async (_req: AuthRequest, res: Response) => {
   try {
-    const txns = await transactionService.getAll();
-    res.json(txns);
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.json(await transactionService.getAll());
+  } catch (err) {
+    sendError(res, err);
   }
 };
 
 // 📌 Lấy transaction theo id (buyer, seller, admin)
 export const getById = async (req: AuthRequest, res: Response) => {
   try {
-    const txn = await transactionService.getById(req.params.id, req.user!);
-    res.json(txn);
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.json(await transactionService.getById(req.params.id, req.user!));
+  } catch (err) {
+    sendError(res, err);
   }
 };
 
-// 📌 Tạo transaction (buyer)
+// 📌 Tạo transaction
 export const create = async (req: AuthRequest, res: Response) => {
   try {
-    // if (req.user?.role !== "buyer" && req.user?.role !== "seller") {
-    //   return res.status(403).json({ message: "Only buyer can create transaction" });
-    // }
-    const newTxn = await transactionService.create(req.body);
-    res.json(newTxn);
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.json(await transactionService.create(req.body, req.user!));
+  } catch (err) {
+    sendError(res, err);
   }
 };
 
 // 📌 Cập nhật transaction (admin)
 export const update = async (req: AuthRequest, res: Response) => {
   try {
-    const updated = await transactionService.update(req.params.id, req.body, req.user!);
-    res.json(updated);
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.json(await transactionService.update(req.params.id, req.body));
+  } catch (err) {
+    sendError(res, err);
   }
 };
 
 // 📌 Xóa transaction (admin)
 export const remove = async (req: AuthRequest, res: Response) => {
   try {
-    const deleted = await transactionService.remove(req.params.id);
-    res.json(deleted);
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.json(await transactionService.remove(req.params.id));
+  } catch (err) {
+    sendError(res, err);
   }
 };
