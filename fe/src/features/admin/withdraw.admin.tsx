@@ -22,6 +22,9 @@ type WithdrawRequest = {
     full_name: string | null;
     email: string | null;
     role: string;
+    bank_name?: string | null;
+    bank_account?: string | null;
+    bank_user_name?: string | null;
   };
   admin?: {
     user_id: string;
@@ -36,7 +39,7 @@ export default function WithdrawAdminFeature() {
   const [actionId, setActionId] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
 
-  const apiBase = process.env.NEXT_PUBLIC_API_URL;
+  const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -91,6 +94,7 @@ export default function WithdrawAdminFeature() {
   };
 
   const handleApprove = async (id: string) => {
+    if (!confirm("Xác nhận ĐÃ chuyển khoản và duyệt yêu cầu rút tiền này?")) return;
     setActionId(id);
     try {
       await postAction("/withdraw/admin/approve", { withdraw_id: id });
@@ -104,7 +108,9 @@ export default function WithdrawAdminFeature() {
   };
 
   const handleReject = async (id: string) => {
-    const note = prompt("Lý do từ chối (có thể bỏ trống):") || undefined;
+    const input = prompt("Lý do từ chối (có thể bỏ trống):");
+    if (input === null) return; // bấm Cancel thì không làm gì
+    const note = input.trim() || undefined;
     setActionId(id);
     try {
       await postAction("/withdraw/admin/reject", { withdraw_id: id, note });
@@ -174,6 +180,11 @@ export default function WithdrawAdminFeature() {
                   <span className="font-semibold">
                     NT$ {w.amount.toLocaleString()} 元
                   </span>
+                </p>
+                <p className="text-sm">
+                  Ngân hàng: {w.user?.bank_name || "—"} · STK:{" "}
+                  <span className="font-mono font-semibold">{w.user?.bank_account || "—"}</span> · Chủ TK:{" "}
+                  {w.user?.bank_user_name || "—"}
                 </p>
                 {w.note && (
                   <p className="text-xs text-muted-foreground">

@@ -5,106 +5,75 @@ import axios from "axios";
 import Swal from "sweetalert2";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { apiError } from "@/lib/apiError";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 interface Complaint {
   id: string;
   order_id: string;
-  buyer_id: string;
-  seller_id: string;
   reason: string;
   phone: string;
-  seller_action?: "COMPENSATED" | "REQUEST_REFUND" | null;
   status: "PENDING" | "SELLER_COMPENSATED" | "SELLER_REFUND" | "ADMIN_REFUNDED" | "ADMIN_CLOSED";
   buyer?: { full_name: string };
   seller?: { full_name: string };
+  order?: { total_amount: number; dataset?: { title: string } | null } | null;
   created_at: string;
 }
 
-export default function AdminComplaintPage() {
-  const [token, setToken] = useState("");
-  const [complaints, setComplaints] = useState<Complaint[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const t = localStorage.getItem("accessToken");
-    if (t) setToken(t);
-  }, []);
-
-  useEffect(() => {
-    if (!token) return;
-
-    const load = async () => {
-      try {
-        const res = await axios.get("http://localhost:3001/api/complaints/admin", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-
-        setComplaints(res.data);
-      } catch (err) {
-        console.error("Lỗi load khiếu nại:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    load();
-  }, [token]);
-
-    // Admin duyệt hoàn tiền
-const handleRefund = async (complaint: any) => {
-  try {
-    const escrowId = complaint?.order?.escrow?.escrow_id;
-console.log("Complaint FE nhận:", complaint);
-console.log("Escrow FE:", complaint?.order?.escrow);
-console.log("Escrow ID FE:", escrowId);
-
-
-    if (!escrowId) {
-      Swal.fire({
-        icon: "error",
-        title: "Lỗi!",
-        text: "Không tìm thấy escrow_id",
-      });
-      return;
-    }
-
-    await axios.patch(
-      `http://localhost:3001/api/complaints/${complaint.id}/admin/refund`,
-     { escrow_id: complaint.order.escrow?.escrow_id },
-      { headers: { Authorization: `Bearer ${token}` } }
-    );
-
-    Swal.fire({
-      icon: "success",
-      title: "Đã hoàn tiền buyer",
-         }).then(() => {
-      window.location.reload(); // 🔥 reload trang để mất nút
-    });
-  } catch (err) {
-    Swal.fire({ icon: "error", title: "Lỗi!", text: "Không thể hoàn tiền." });
-  }
+const STATUS_LABEL: Record<Complaint["status"], { text: string; color: string }> = {
+  PENDING: { text: "Chờ seller phản hồi", color: "text-yellow-300" },
+  SELLER_COMPENSATED: { text: "Seller: Đã đền bù", color: "text-green-300" },
+  SELLER_REFUND: { text: "Seller: Yêu cầu hoàn tiền", color: "text-red-300" },
+  ADMIN_REFUNDED: { text: "Admin: Đã hoàn tiền", color: "text-blue-300" },
+  ADMIN_CLOSED: { text: "Admin: Đã đóng khiếu nại", color: "text-gray-300" },
 };
 
-  // Admin đóng khi seller đã đền bù
-  const handleClose = async (id: string) => {
+export default function AdminComplaintPage() {
+  const [complaints, setComplaints] = useState<Complaint[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const authHeader = () => ({ Authorization: `Bearer ${localStorage.getItem("accessToken") || ""}` });
+
+  const load = async () => {
     try {
-      await axios.patch(
-        `http://localhost:3001/api/complaints/${id}/admin/close`,
-        {},
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-
-      Swal.fire({
-        icon: "success",
-        title: "Đã đóng khiếu nại",
-      });
-
-      setComplaints((prev) =>
-        prev.map((c) => (c.id === id ? { ...c, status: "ADMIN_CLOSED" } : c))
-      );
+      const res = await axios.get<Complaint[]>(`${API_URL}/api/complaints/admin`, { headers: authHeader() });
+      setComplaints(res.data);
     } catch (err) {
-      console.error(err);
-      Swal.fire({ icon: "error", title: "Lỗi!", text: "Không thể đóng khiếu nại." });
+      Swal.fire({ icon: "error", title: "Lỗi!", text: apiError(err, "Không thể tải khiếu nại.") });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const resolve = async (complaint: Complaint, action: "refund" | "close") => {
+    const refund = action === "refund";
+    const confirmed = await Swal.fire({
+      icon: "warning",
+      title: refund ? "Hoàn tiền cho buyer?" : "Đóng khiếu nại?",
+      text: refund
+        ? "Tiền đang giữ sẽ trả về ví buyer, không thể hoàn tác."
+        : "Khiếu nại bị đóng, tiền tiếp tục giữ tới hạn rồi giải ngân cho seller.",
+      showCancelButton: true,
+      confirmButtonText: "Xác nhận",
+      cancelButtonText: "Huỷ",
+    });
+    if (!confirmed.isConfirmed) return;
+
+    setBusyId(complaint.id);
+    try {
+      await axios.patch(`${API_URL}/api/complaints/${complaint.id}/admin/${action}`, {}, { headers: authHeader() });
+      Swal.fire({ icon: "success", title: refund ? "Đã hoàn tiền buyer" : "Đã đóng khiếu nại" });
+    } catch (err) {
+      Swal.fire({ icon: "error", title: "Lỗi!", text: apiError(err, "Thao tác không thành công.") });
+    } finally {
+      await load();
+      setBusyId(null);
     }
   };
 
@@ -115,51 +84,49 @@ console.log("Escrow ID FE:", escrowId);
     <div className="space-y-4 mt-4">
       <h1 className="text-2xl font-bold text-red-400">📛 Quản lý khiếu nại</h1>
 
-      {complaints.map((c) => (
-        <Card key={c.id} className="bg-gray-900/60 border border-gray-700">
-          <CardHeader>
-            <CardTitle className="text-white">
-              Khiếu nại đơn hàng: <span className="text-cyan-300">{c.order_id}</span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-gray-300 space-y-2">
-            <p>📄 Lý do: {c.reason}</p>
-            <p>👤 Buyer: <span className="text-cyan-300">{c.buyer?.full_name}</span></p>
-<p>🏪 Seller: <span className="text-purple-300">{c.seller?.full_name}</span></p>
+      {complaints.map((c) => {
+        const open = c.status !== "ADMIN_REFUNDED" && c.status !== "ADMIN_CLOSED";
+        return (
+          <Card key={c.id} className="bg-gray-900/60 border border-gray-700">
+            <CardHeader>
+              <CardTitle className="text-white">
+                Khiếu nại đơn hàng: <span className="text-cyan-300">{c.order_id}</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="text-gray-300 space-y-2">
+              <p>📦 Dataset: {c.order?.dataset?.title || "—"}</p>
+              <p>💰 Số tiền: NT$ {c.order?.total_amount?.toLocaleString() ?? "—"} 元</p>
+              <p>📄 Lý do: {c.reason}</p>
+              <p>👤 Buyer: <span className="text-cyan-300">{c.buyer?.full_name}</span></p>
+              <p>🏪 Seller: <span className="text-purple-300">{c.seller?.full_name}</span></p>
+              <p>📱 SĐT Buyer: {c.phone}</p>
+              <p className="mt-2 text-sm">
+                <span className="font-semibold">Trạng thái: </span>
+                <span className={STATUS_LABEL[c.status]?.color}>{STATUS_LABEL[c.status]?.text ?? c.status}</span>
+              </p>
 
-            <p>📱 SĐT Buyer: {c.phone}</p>
-
-            <p className="mt-2 text-sm">
-              <span className="font-semibold">Trạng thái: </span>
-              {c.status === "PENDING" && <span className="text-yellow-300">Buyer đã gửi khiếu nại tới seller chờ seller phản hồi </span>}
-              {c.status === "SELLER_COMPENSATED" && <span className="text-green-300">Seller: Đã đền bù</span>}
-              {c.status === "SELLER_REFUND" && <span className="text-red-300">Seller: Yêu cầu hoàn tiền</span>}
-              {c.status === "ADMIN_REFUNDED" && <span className="text-blue-300">Admin: Đã hoàn tiền</span>}
-              {c.status === "ADMIN_CLOSED" && <span className="text-gray-300">Admin: Đã đóng khiếu nại</span>}
-            </p>
-
-            {/* Admin hành động */}
-            {c.status === "SELLER_REFUND" && (
-              <Button
-                className="bg-red-600 hover:bg-red-700 mt-3"
-                onClick={() => handleRefund(c)}
-
-              >
-                Duyệt hoàn tiền
-              </Button>
-            )}
-
-            {c.status === "SELLER_COMPENSATED" && (
-              <Button
-                className="bg-green-600 hover:bg-green-700 mt-3"
-                onClick={() => handleClose(c.id)}
-              >
-                Đóng khiếu nại
-              </Button>
-            )}
-          </CardContent>
-        </Card>
-      ))}
+              {open && (
+                <div className="flex gap-3 pt-3">
+                  <Button
+                    className="bg-red-600 hover:bg-red-700"
+                    disabled={busyId === c.id}
+                    onClick={() => resolve(c, "refund")}
+                  >
+                    Duyệt hoàn tiền
+                  </Button>
+                  <Button
+                    className="bg-green-600 hover:bg-green-700"
+                    disabled={busyId === c.id}
+                    onClick={() => resolve(c, "close")}
+                  >
+                    Đóng khiếu nại
+                  </Button>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        );
+      })}
     </div>
   );
 }

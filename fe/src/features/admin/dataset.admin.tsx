@@ -1,9 +1,9 @@
 "use client";
 import { useState } from "react";
 import { toast } from "sonner";
+import { apiError } from "@/lib/apiError";
 import {
     useDatasets,
-    useDatasetBySellerName,
     useDatasetById,
     useUpdateDataset,
     useDeleteDataset,
@@ -46,12 +46,13 @@ export default function AdminDatasetPage() {
         localStorage.getItem("token") ||
         "";
 
-    // 🔹 Lấy danh sách dataset (lọc theo seller nếu có)
-    const { data: rawData = [], isLoading } = sellerName
-        ? useDatasetBySellerName(sellerName)
-        : useDatasets(token);
+    // 🔹 Lấy danh sách dataset, lọc theo tên người bán ngay trên client
+    const { data: rawData = [], isLoading } = useDatasets(token);
 
-    const datasets = Array.isArray(rawData) ? rawData : [];
+    const keyword = sellerName.trim().toLowerCase();
+    const datasets = (Array.isArray(rawData) ? rawData : []).filter(
+        (d: any) => !keyword || (d.seller?.full_name || "").toLowerCase().includes(keyword),
+    );
 
     const updateDataset = useUpdateDataset(token);
     const deleteDataset = useDeleteDataset(token);
@@ -61,13 +62,12 @@ export default function AdminDatasetPage() {
 
     const handleToggleActive = async (dataset: any) => {
         try {
-            await updateDataset.mutateAsync({
-                id: dataset.dataset_id,
-                data: { is_active: !dataset.is_active },
-            });
+            const formData = new FormData();
+            formData.append("is_active", String(!dataset.is_active));
+            await updateDataset.mutateAsync({ id: dataset.dataset_id, formData });
             toast.success("Cập nhật trạng thái thành công!");
-        } catch {
-            toast.error("Cập nhật thất bại!");
+        } catch (err) {
+            toast.error(apiError(err, "Cập nhật thất bại!"));
         }
     };
 
@@ -76,8 +76,8 @@ export default function AdminDatasetPage() {
         try {
             await deleteDataset.mutateAsync(id);
             toast.success("Đã xóa dataset!");
-        } catch {
-            toast.error("Xóa thất bại!");
+        } catch (err) {
+            toast.error(apiError(err, "Xóa thất bại!"));
         }
     };
 

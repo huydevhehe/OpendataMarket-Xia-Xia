@@ -3,7 +3,7 @@
 import Background from "@/components/background";
 import AdminSidebar from "@/features/admin/sideBar.admin";
 import { useAuthGuard } from "@/hooks/auth/useAuthGuard";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import CategoryManager from "@/features/admin/category.admin";
 import UserManager from "@/features/admin/user.admin";
@@ -23,6 +23,17 @@ export default function AdminHome() {
   useAuthGuard();
   const [tab, setTab] = useState("dashboard");
 
+  // Nhớ tab đang mở để tải lại trang không bị về "Bảng điều khiển"
+  useEffect(() => {
+    const saved = sessionStorage.getItem("adminTab");
+    if (saved) setTab(saved);
+  }, []);
+
+  const selectTab = (key: string) => {
+    sessionStorage.setItem("adminTab", key);
+    setTab(key);
+  };
+
   const SIDEBAR_WIDTH_CLASS = "w-64";
 
   return (
@@ -33,7 +44,7 @@ export default function AdminHome() {
           <div
             className={`fixed top-0 left-0 h-screen ${SIDEBAR_WIDTH_CLASS} z-10`}
           >
-            <AdminSidebar currentTab={tab} onSelectTab={setTab} />
+            <AdminSidebar currentTab={tab} onSelectTab={selectTab} />
           </div>
 
           <main className="flex-1 p-6 text-white hidden-scrollbar ml-64">

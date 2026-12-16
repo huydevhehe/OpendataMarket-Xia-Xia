@@ -8,6 +8,7 @@ import {
     useDeleteCategory,
 } from "@/hooks/category/useCategory"; // giữ theo chỗ ngài lưu hook
 import { toast } from "sonner";
+import { apiError } from "@/lib/apiError";
 import { Plus, Edit, Trash2, Save, X } from "lucide-react"; // Import Save và X (Cancel)
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,7 +51,7 @@ export default function CategoryManager() {
             setDescription("");
             toast.success("Thêm danh mục thành công! ✅");
         } catch (err) {
-            toast.error("Lỗi khi thêm danh mục! Vui lòng thử lại.");
+            toast.error(apiError(err, "Lỗi khi thêm danh mục! Vui lòng thử lại."));
         }
     };
 
@@ -64,8 +65,8 @@ export default function CategoryManager() {
             });
             setEditingId(null);
             toast.success("Cập nhật danh mục thành công! 💾");
-        } catch {
-            toast.error("Lỗi khi cập nhật! Vui lòng thử lại.");
+        } catch (err) {
+            toast.error(apiError(err, "Lỗi khi cập nhật! Vui lòng thử lại."));
         }
     };
 
@@ -75,8 +76,8 @@ export default function CategoryManager() {
         try {
             await deleteMutation.mutateAsync(category_id);
             toast.success("Xóa danh mục thành công! 🗑️");
-        } catch {
-            toast.error("Không thể xóa danh mục này! Vui lòng kiểm tra ràng buộc.");
+        } catch (err) {
+            toast.error(apiError(err, "Không thể xóa danh mục này! Vui lòng kiểm tra ràng buộc."));
         }
     };
 

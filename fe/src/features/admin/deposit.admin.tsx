@@ -29,6 +29,7 @@ export default function AdminDepositPage() {
   const [requests, setRequests] = useState<DepositRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [actionId, setActionId] = useState<string | null>(null);
 
   const fetchRequests = async () => {
     const token = localStorage.getItem("accessToken");
@@ -52,6 +53,7 @@ export default function AdminDepositPage() {
   const handleApprove = async (id: string) => {
     const token = localStorage.getItem("accessToken");
     if (!confirm("Bạn có chắc chắn muốn DUYỆT yêu cầu nạp tiền này?")) return;
+    setActionId(id);
 
     try {
       await axios.post(`${API_BASE}/deposit/admin/approve/${id}`, {}, {
@@ -61,12 +63,16 @@ export default function AdminDepositPage() {
       fetchRequests();
     } catch (error: any) {
       toast.error(error.response?.data?.error || "Duyệt thất bại.");
+      fetchRequests();
+    } finally {
+      setActionId(null);
     }
   };
 
   const handleReject = async (id: string) => {
     const token = localStorage.getItem("accessToken");
     if (!confirm("Bạn có chắc chắn muốn TỪ CHỐI yêu cầu này?")) return;
+    setActionId(id);
 
     try {
       await axios.post(`${API_BASE}/deposit/admin/reject/${id}`, {}, {
@@ -76,12 +82,15 @@ export default function AdminDepositPage() {
       fetchRequests();
     } catch (error: any) {
       toast.error(error.response?.data?.error || "Từ chối thất bại.");
+      fetchRequests();
+    } finally {
+      setActionId(null);
     }
   };
 
   const filteredRequests = requests.filter(r => 
-    r.wallet.user.full_name.toLowerCase().includes(search.toLowerCase()) ||
-    r.wallet.user.email.toLowerCase().includes(search.toLowerCase())
+    (r.wallet?.user?.full_name || "").toLowerCase().includes(search.toLowerCase()) ||
+    (r.wallet?.user?.email || "").toLowerCase().includes(search.toLowerCase())
   );
 
   return (
@@ -142,12 +151,14 @@ export default function AdminDepositPage() {
                   variant="outline" 
                   className="border-red-500/50 text-red-400 hover:bg-red-500 hover:text-white"
                   onClick={() => handleReject(req.wallet_tx_id)}
+                  disabled={actionId !== null}
                 >
                   <XCircle className="w-4 h-4 mr-2" /> Từ chối
                 </Button>
                 <Button 
                   className="bg-emerald-600 hover:bg-emerald-500 text-white"
                   onClick={() => handleApprove(req.wallet_tx_id)}
+                  disabled={actionId !== null}
                 >
                   <CheckCircle2 className="w-4 h-4 mr-2" /> Duyệt nạp tiền
                 </Button>

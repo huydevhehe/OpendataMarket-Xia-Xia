@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
+import { apiError } from "@/lib/apiError";
 import Cookies from "js-cookie";
 import { Search } from "lucide-react";
 import {
@@ -110,25 +111,17 @@ export default function UserManager() {
         // --- LOGIC XÁC THỰC MỚI ---
         if (!form.full_name || !form.email) return toast.warning("Thiếu Họ tên hoặc Email!");
 
-        const hasBankAccount = form.bank_account.trim() !== "";
-        const hasWalletAddress = form.wallet_address.trim() !== "";
-
-        if (!hasBankAccount && !hasWalletAddress) {
-            return toast.warning("⚠️ Phải có ít nhất một thông tin thanh toán (STK Ngân hàng hoặc Địa chỉ ví)!");
-        }
-        // --- END LOGIC XÁC THỰC MỚI ---
-
         if (!token) return toast.error("Chưa có token!");
 
-        // Chuẩn hóa payload: gửi undefined nếu trường rỗng
+        // Gửi chuỗi rỗng để xoá được giá trị cũ; mật khẩu rỗng nghĩa là giữ nguyên
         const payload = {
             full_name: form.full_name,
             email: form.email,
             password: form.password || undefined,
-            phone_number: form.phone_number || undefined,
-            bank_account: form.bank_account || undefined,
-            bank_name: form.bank_name || undefined,
-            wallet_address: form.wallet_address || undefined,
+            phone_number: form.phone_number,
+            bank_account: form.bank_account,
+            bank_name: form.bank_name,
+            wallet_address: form.wallet_address,
             role: form.role,
             is_active: form.is_active,
         };
@@ -141,8 +134,7 @@ export default function UserManager() {
             toast.success("✅ Cập nhật user thành công!");
             resetForm();
         } catch (error) {
-            // Thêm toast chi tiết hơn nếu có thể
-            toast.error("❌ Có lỗi xảy ra khi cập nhật!");
+            toast.error(apiError(error, "❌ Có lỗi xảy ra khi cập nhật!"));
         }
     };
 
@@ -174,16 +166,18 @@ export default function UserManager() {
             toast.success(
                 user.is_active ? "🔒 Đã khóa tài khoản" : "🔓 Đã mở khóa tài khoản"
             );
-        } catch {
-            toast.error("Không thể thay đổi trạng thái!");
+        } catch (error) {
+            toast.error(apiError(error, "Không thể thay đổi trạng thái!"));
         }
     };
 
     // 🗑️ Handle Delete
     const handleDelete = (userId: string) => {
         if (confirm("Ngài có chắc muốn xóa vĩnh viễn người dùng này? Thao tác này KHÔNG THỂ HOÀN TÁC!")) {
-            deleteUser.mutate(userId);
-            toast.success("Người dùng đã bị xóa. 💥");
+            deleteUser.mutate(userId, {
+                onSuccess: () => toast.success("Người dùng đã bị xóa. 💥"),
+                onError: (error) => toast.error(apiError(error, "Không thể xóa người dùng!")),
+            });
         }
     };
 
@@ -297,7 +291,10 @@ export default function UserManager() {
                                         </span>
                                     )}
                                 </div>
-                                <p className="text-xs text-gray-600 mt-2">ID: {u.user_id}</p>
+                                <p className="text-xs text-gray-600 mt-2">
+                                    ID: {u.user_id}
+                                    {u.created_at && ` · Tạo ngày ${new Date(u.created_at).toLocaleDateString("vi-VN")}`}
+                                </p>
                             </div>
 
                             {/* Actions */}
@@ -439,7 +436,7 @@ export default function UserManager() {
                                 {/* Trường Ngân hàng */}
                                 <div className="space-y-1">
                                     <Label htmlFor="bank_account" className="text-gray-400">STK Ngân hàng</Label>
-                                    <Input id="bank_account" value={form.bank_account} onChange={(e) => setForm({ ...form, bank_account: e.target.value })} className="bg-gray-700 border-gray-600 text-white focus:border-sky-500" placeholder="Bắt buộc có nếu không có Địa chỉ ví" />
+                                    <Input id="bank_account" value={form.bank_account} onChange={(e) => setForm({ ...form, bank_account: e.target.value })} className="bg-gray-700 border-gray-600 text-white focus:border-sky-500" placeholder="Không bắt buộc" />
                                 </div>
                                 <div className="space-y-1">
                                     <Label htmlFor="bank_name" className="text-gray-400">Tên Ngân hàng</Label>
@@ -449,7 +446,7 @@ export default function UserManager() {
                                 {/* Trường Địa chỉ ví */}
                                 <div className="space-y-1">
                                     <Label htmlFor="wallet_address" className="text-gray-400">Địa chỉ ví (Crypto/Tài sản số)</Label>
-                                    <Input id="wallet_address" value={form.wallet_address} onChange={(e) => setForm({ ...form, wallet_address: e.target.value })} className="bg-gray-700 border-gray-600 text-white focus:border-sky-500" placeholder="Bắt buộc có nếu không có STK Ngân hàng" />
+                                    <Input id="wallet_address" value={form.wallet_address} onChange={(e) => setForm({ ...form, wallet_address: e.target.value })} className="bg-gray-700 border-gray-600 text-white focus:border-sky-500" placeholder="Không bắt buộc" />
                                 </div>
                             </div>
                         </div>

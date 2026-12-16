@@ -21,6 +21,8 @@ type EscrowDto = {
   release_at: string; // ISO string
   created_at: string;
   released_at: string | null;
+  release_note?: string | null;
+  extend_note?: string | null;
 
   buyer: {
     full_name: string | null;
@@ -156,7 +158,8 @@ export default function EscrowAdminPage() {
     }
   };
 
-  const canOperate = (e: EscrowDto) => e.status === "HOLDING";
+  // Đơn đang khiếu nại vẫn phải xử lý được (giải ngân / hoàn tiền / gia hạn)
+  const canOperate = (e: EscrowDto) => e.status === "HOLDING" || e.status === "DISPUTED";
 
   // =================== MODAL ===================
 
@@ -320,6 +323,9 @@ export default function EscrowAdminPage() {
                 </p>
               )}
 
+              {e.release_note && <p className="text-xs text-slate-400">Ghi chú xử lý: {e.release_note}</p>}
+              {e.extend_note && <p className="text-xs text-slate-400">Ghi chú gia hạn: {e.extend_note}</p>}
+
               <p className="text-[11px] text-slate-500">
                 Mã escrow: {e.escrow_id} • Mã đơn: {e.order_id}
               </p>
@@ -402,9 +408,10 @@ export default function EscrowAdminPage() {
                 <input
                   type="number"
                   min={1}
+                  max={30}
                   value={extraDays}
                   onChange={(e) =>
-                    setExtraDays(Math.max(1, Number(e.target.value) || 1))
+                    setExtraDays(Math.min(30, Math.max(1, Math.floor(Number(e.target.value)) || 1)))
                   }
                   className="w-24 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-sm text-slate-100 outline-none focus:border-emerald-400"
                 />
