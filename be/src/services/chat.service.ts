@@ -1,242 +1,124 @@
-import { PrismaClient } from "@prisma/client";
-const prisma = new PrismaClient();
+import { UserPayload } from "../middleware/VerifyToken";
+import prisma from "../utils/prisma";
+import { badRequest, forbidden, notFound, requireString } from "../utils/httpError";
 
-// 🧩 Tạo hoặc lấy conversation buyer ↔ seller
-export const createOrGetConversation = async (buyerId: string, sellerId: string) => {
-    let convo = await prisma.conversation.findFirst({
-        where: { buyer_id: buyerId, seller_id: sellerId },
-    });
+const publicUser = { select: { user_id: true, full_name: true, email: true, role: true } };
+const senderSelect = { select: { user_id: true, full_name: true, role: true } };
 
-    if (!convo) {
-        convo = await prisma.conversation.create({
-            data: { buyer_id: buyerId, seller_id: sellerId },
-        });
-    }
-    return convo;
+export const userRoom = (userId: string) => `user:${userId}`;
+export const ADMIN_ROOM = "admins";
+
+/** Chỉ người trong hội thoại hoặc admin mới được đọc / gửi */
+const loadConversation = async (conversationId: unknown, user: UserPayload) => {
+  const convo = await prisma.conversation.findUnique({
+    where: { id: requireString(conversationId, "conversation_id", 100) },
+    include: { buyer: publicUser, seller: publicUser },
+  });
+  if (!convo) throw notFound("Conversation not found");
+  if (user.role !== "admin" && convo.buyer_id !== user.user_id && convo.seller_id !== user.user_id) {
+    throw forbidden("Bạn không thuộc cuộc trò chuyện này");
+  }
+  return convo;
 };
 
-// 📌 Lấy conversation theo vai trò (buyer / seller / admin)
+const broadcast = (io: any, convo: { buyer_id: string; seller_id: string }, message: unknown) => {
+  io?.to([userRoom(convo.buyer_id), userRoom(convo.seller_id), ADMIN_ROOM]).emit("receive_message", message);
+};
+
+const findOrCreate = async (buyerId: string, sellerId: string) => {
+  const convo = await prisma.conversation.findFirst({ where: { buyer_id: buyerId, seller_id: sellerId } });
+  return convo ?? (await prisma.conversation.create({ data: { buyer_id: buyerId, seller_id: sellerId } }));
+};
+
+// 🧩 Tạo hoặc lấy conversation buyer ↔ seller
+export const createOrGetConversation = async (buyerId: string, sellerId: unknown) => {
+  const id = requireString(sellerId, "seller_id", 100);
+  const seller = await prisma.user.findUnique({ where: { user_id: id } });
+  if (!seller || seller.role === "buyer") throw notFound("Seller không tồn tại");
+  if (id === buyerId) throw badRequest("Không thể tự chat với chính mình");
+  return findOrCreate(buyerId, id);
+};
+
 // Lấy danh sách conversation theo user + role
 export const getUserConversations = async (userId: string, role: string) => {
-
-  // Nếu ADMIN → chỉ lấy các hội thoại có ADMIN tham gia (tab direct)
-  if (role === "admin") {
-    return prisma.conversation.findMany({
-      where: {
-        OR: [
-          { buyer_id: userId },
-          { seller_id: userId }
-        ],
-        AND: [
-          {
-            OR: [
-              { buyer: { role: "admin" } },
-              { seller: { role: "admin" } }
-            ]
-          }
-        ]
-      },
-      include: {
-        buyer: { select: { user_id: true, full_name: true, email: true, role: true } },
-        seller: { select: { user_id: true, full_name: true, email: true, role: true } },
-        messages: {
-          orderBy: { created_at: "desc" },
-          take: 1,
-        },
-      },
-      orderBy: { updated_at: "desc" },
-    });
-  }
-
-  // Buyer / Seller → nhận hội thoại của chính họ
+  const mine = { OR: [{ buyer_id: userId }, { seller_id: userId }] };
   return prisma.conversation.findMany({
-    where: {
-      OR: [
-        { buyer_id: userId },
-        { seller_id: userId }
-      ]
-    },
+    // Admin → chỉ lấy các hội thoại có admin tham gia (tab direct)
+    where: role === "admin" ? { AND: [mine, { OR: [{ buyer: { role: "admin" } }, { seller: { role: "admin" } }] }] } : mine,
     include: {
-      buyer: { select: { user_id: true, full_name: true, email: true, role: true } },
-      seller: { select: { user_id: true, full_name: true, email: true, role: true } },
-      messages: {
-        orderBy: { created_at: "desc" },
-        take: 1,
-      },
+      buyer: publicUser,
+      seller: publicUser,
+      messages: { orderBy: { created_at: "desc" }, take: 1 },
     },
     orderBy: { updated_at: "desc" },
   });
 };
 
+// 💬 Gửi tin nhắn (dùng chung cho REST và socket)
+export const sendMessage = async (conversationId: unknown, user: UserPayload, content: unknown, io?: any) => {
+  const convo = await loadConversation(conversationId, user);
+  const text = requireString(content, "Nội dung", 4000);
 
-// 💬 Gửi tin nhắn
-// 💬 Gửi tin nhắn (FULL SENDER + EMIT SOCKET)
-export const sendMessage = async (conversationId: string, senderId: string, content: string, io?: any) => {
-  // 1) Tạo message
-  const msg = await prisma.message.create({
-    data: {
-      conversation_id: conversationId,
-      sender_id: senderId,
-      content,
-    },
+  const message = await prisma.message.create({
+    data: { conversation_id: convo.id, sender_id: user.user_id, content: text },
+    include: { sender: senderSelect },
   });
+  await prisma.conversation.update({ where: { id: convo.id }, data: { updated_at: new Date() } });
 
-  // 2) Lấy lại message với đầy đủ thông tin người gửi
-  const fullMsg = await prisma.message.findUnique({
-    where: { id: msg.id },
-    include: {
-      sender: {
-        select: {
-          user_id: true,
-          full_name: true,
-          role: true,
-        },
-      },
-    },
-  });
-
-  // 3) Emit socket cho buyer/seller/admin đang join room
-  if (io) {
-    io.to(conversationId).emit("receive_message", fullMsg);
-  }
-
-  return fullMsg;
+  broadcast(io, convo, message);
+  return message;
 };
 
-
-// 📜 Lấy tin nhắn theo conversation
-// Lấy tin nhắn theo conversation + kèm thông tin người gửi
-export const getMessagesByConversation = async (conversation_id: string) => {
-  return prisma.message.findMany({
-    where: { conversation_id },
+export const getMessages = async (conversationId: string, user: UserPayload) => {
+  const convo = await loadConversation(conversationId, user);
+  const messages = await prisma.message.findMany({
+    where: { conversation_id: convo.id },
     orderBy: { created_at: "asc" },
-    include: {
-      sender: {
-        select: {
-          user_id: true,
-          full_name: true,
-          role: true
-        }
-      }
-    }
+    include: { sender: senderSelect },
   });
+  return { convo, messages };
 };
 
-// 🟦 Admin JOIN chat
-export const adminJoinConversation = async (conversationId: string) => {
-    await prisma.conversation.update({
-        where: { id: conversationId },
-        data: { admin_joined: true },
-    });
-
-    await prisma.message.create({
-        data: {
-            conversation_id: conversationId,
-            sender_id: "system",
-            content: "Admin đã tham gia cuộc trò chuyện",
-        }
-    });
-
-    return prisma.conversation.findUnique({ where: { id: conversationId } });
-};
-
-
-// 🟥 Admin LEAVE chat
-export const adminLeaveConversation = async (conversationId: string) => {
-    await prisma.conversation.update({
-        where: { id: conversationId },
-        data: { admin_joined: false },
-    });
-
-    await prisma.message.create({
-        data: {
-            conversation_id: conversationId,
-            sender_id: "system",
-            
-            content: "Admin đã rời cuộc trò chuyện",
-        },
-    });
+// 🟦 Admin JOIN / 🟥 LEAVE chat
+export const setAdminJoined = async (conversationId: string, admin: UserPayload, joined: boolean, io?: any) => {
+  const convo = await loadConversation(conversationId, admin);
+  await prisma.conversation.update({ where: { id: convo.id }, data: { admin_joined: joined } });
+  await sendMessage(
+    convo.id,
+    admin,
+    joined ? "Admin đã tham gia cuộc trò chuyện" : "Admin đã rời cuộc trò chuyện",
+    io,
+  );
+  return convo;
 };
 
 // 🟨 Chat user → admin
 export const getOrCreateAdminChat = async (userId: string) => {
-    const admin = await prisma.user.findFirst({
-        where: { role: "admin" },
-    });
-
-    if (!admin) throw new Error("Admin not found");
-
-    let convo = await prisma.conversation.findFirst({
-        where: { buyer_id: userId, seller_id: admin.user_id },
-    });
-
-    if (!convo) {
-        convo = await prisma.conversation.create({
-            data: {
-                buyer_id: userId,
-                seller_id: admin.user_id,
-            },
-        });
-    }
-
-    return convo;
+  const admin = await prisma.user.findFirst({ where: { role: "admin", is_active: true }, orderBy: { created_at: "asc" } });
+  if (!admin) throw notFound("Admin not found");
+  return findOrCreate(userId, admin.user_id);
 };
-export const markAsRead = async (messageId: string, userId: string) => {
-    // Lấy message
-    const msg = await prisma.message.findUnique({
-        where: { id: messageId },
-    });
 
-    if (!msg) throw new Error("Message not found");
+export const markAsRead = async (messageId: string, user: UserPayload) => {
+  const msg = await prisma.message.findUnique({ where: { id: messageId } });
+  if (!msg) throw notFound("Message not found");
+  await loadConversation(msg.conversation_id, user);
 
-    // Không đánh dấu tin nhắn của chính mình
-    if (msg.sender_id === userId) return msg;
+  // Không đánh dấu tin nhắn của chính mình
+  if (msg.sender_id === user.user_id || msg.is_read) return msg;
 
-    // Đã đọc rồi → không update thêm
-    if (msg.is_read === true) return msg;
-
-    // Update is_read
-    return prisma.message.update({
-        where: { id: messageId },
-        data: { is_read: true },
-    });
+  return prisma.message.update({ where: { id: messageId }, data: { is_read: true } });
 };
+
 export const getFollowConversations = async () => {
   return prisma.conversation.findMany({
-    where: {
-      // CHỈ LẤY BUYER ↔ SELLER
-      buyer: { role: "buyer" },
-      seller: { role: "seller" }
-    },
+    // CHỈ LẤY BUYER ↔ SELLER
+    where: { buyer: { role: "buyer" }, seller: { role: "seller" } },
     include: {
-      buyer: {
-        select: {
-          user_id: true,
-          full_name: true,
-          role: true
-        }
-      },
-      seller: {
-        select: {
-          user_id: true,
-          full_name: true,
-          role: true
-        }
-      },
-      messages: {
-        orderBy: { created_at: "desc" },
-        take: 1
-      }
+      buyer: publicUser,
+      seller: publicUser,
+      messages: { orderBy: { created_at: "desc" }, take: 1 },
     },
-    orderBy: { updated_at: "desc" }
+    orderBy: { updated_at: "desc" },
   });
-};
-export const getConversationById = async (id: string) => {
-    return prisma.conversation.findUnique({
-        where: { id },
-        include: {
-            buyer: true,
-            seller: true
-        }
-    });
 };

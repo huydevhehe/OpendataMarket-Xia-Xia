@@ -1,137 +1,66 @@
-import { Request, Response } from "express";
+import { Response } from "express";
 import * as chatService from "../services/chat.service";
 import { AuthRequest } from "../middleware/VerifyToken";
+import { sendError } from "../utils/httpError";
+
+const handle =
+  (status: number, action: (req: AuthRequest) => Promise<object>) => async (req: AuthRequest, res: Response) => {
+    try {
+      res.status(status).json({ success: true, ...(await action(req)) });
+    } catch (err) {
+      sendError(res, err, "message");
+    }
+  };
+
+const io = (req: AuthRequest) => (req as any).io;
 
 // 🧩 Tạo hoặc lấy conversation
-export const createConversation = async (req: AuthRequest, res: Response) => {
-    try {
-        const { seller_id } = req.body;
-        const convo = await chatService.createOrGetConversation(req.user!.user_id, seller_id);
-        res.status(201).json({ success: true, data: convo });
-    } catch (err: any) {
-        res.status(500).json({ success: false, message: err.message });
-    }
-};
+export const createConversation = handle(201, async (req) => ({
+  data: await chatService.createOrGetConversation(req.user!.user_id, req.body?.seller_id),
+}));
 
 // 📋 Lấy danh sách conversation của user
-export const getConversations = async (req: AuthRequest, res: Response) => {
-    try {
-        const convos = await chatService.getUserConversations(req.user!.user_id, req.user!.role);
-        res.json({ success: true, data: convos });
-    } catch (err: any) {
-        res.status(500).json({ success: false, message: err.message });
-    }
-};
+export const getConversations = handle(200, async (req) => ({
+  data: await chatService.getUserConversations(req.user!.user_id, req.user!.role),
+}));
 
 // 💬 Gửi tin nhắn
-// 💬 Gửi tin nhắn
-export const sendMessage = async (req: AuthRequest, res: Response) => {
-  try {
-    const { conversation_id, content } = req.body;
-    const userId = req.user!.user_id;
+export const sendMessage = handle(201, async (req) => ({
+  data: await chatService.sendMessage(req.body?.conversation_id, req.user!, req.body?.content, io(req)),
+}));
 
-    const message = await chatService.sendMessage(conversation_id, userId, content, req.io);
-
-    res.status(201).json({ success: true, data: message });
-  } catch (err: any) {
-    res.status(500).json({ success: false, message: err.message });
-  }
-};
-
-// 📜 Lấy tin nhắn
 // 📨 Lấy tin nhắn
-export const getMessages = async (req: AuthRequest, res: Response) => {
-    try {
-        const { id } = req.params;
-
-        // lấy tin nhắn
-        const messages = await chatService.getMessagesByConversation(id);
-
-        // lấy data conversation (buyer + seller)
-        const convo = await chatService.getConversationById(id);
-        if (!convo) {
-            return res.status(404).json({ success: false, message: "Conversation not found" });
-        }
-
-        // xác định partner (người còn lại)
-        let partner = null;
-
-        if (req.user!.user_id === convo.buyer_id) {
-            partner = convo.seller;
-        } else {
-            partner = convo.buyer;
-        }
-
-       res.json({
-    success: true,
+export const getMessages = handle(200, async (req) => {
+  const { convo, messages } = await chatService.getMessages(req.params.id, req.user!);
+  return {
     data: messages,
-    partnerInfo: partner,
-    conversationInfo: {
-        buyer: convo.buyer,
-        seller: convo.seller
-    }
+    // partner = người còn lại
+    partnerInfo: req.user!.user_id === convo.buyer_id ? convo.seller : convo.buyer,
+    conversationInfo: { buyer: convo.buyer, seller: convo.seller },
+  };
 });
 
-    } catch (err: any) {
-        res.status(500).json({ success: false, message: err.message });
-    }
-};
-
-
 // 🟦 Admin JOIN conversation
-export const joinConversation = async (req: AuthRequest, res: Response) => {
-    try {
-        const { id } = req.params;
-        await chatService.adminJoinConversation(id);
-        res.json({ success: true });
-    } catch (err: any) {
-        res.status(500).json({ success: false, message: err.message });
-    }
-};
+export const joinConversation = handle(200, async (req) => {
+  await chatService.setAdminJoined(req.params.id, req.user!, true, io(req));
+  return {};
+});
 
 // 🟥 Admin LEAVE conversation
-export const leaveConversation = async (req: AuthRequest, res: Response) => {
-    try {
-        const { id } = req.params;
-        await chatService.adminLeaveConversation(id);
-        res.json({ success: true });
-    } catch (err: any) {
-        res.status(500).json({ success: false, message: err.message });
-    }
-};
+export const leaveConversation = handle(200, async (req) => {
+  await chatService.setAdminJoined(req.params.id, req.user!, false, io(req));
+  return {};
+});
 
 // user → admin chat
-export const getAdminConversation = async (req: AuthRequest, res: Response) => {
-    try {
-        const convo = await chatService.getOrCreateAdminChat(req.user!.user_id);
-        res.json({ success: true, data: convo });
-    } catch (err: any) {
-        res.status(500).json({ success: false, message: err.message });
-    }
-};
-export const markAsRead = async (req: AuthRequest, res: Response) => {
-    try {
-        const { id } = req.params;
+export const getAdminConversation = handle(200, async (req) => ({
+  data: await chatService.getOrCreateAdminChat(req.user!.user_id),
+}));
 
-        const updated = await chatService.markAsRead(id, req.user!.user_id);
+export const markAsRead = handle(200, async (req) => ({
+  data: await chatService.markAsRead(req.params.id, req.user!),
+}));
 
-        res.json({
-            success: true,
-            data: updated,
-        });
-    } catch (err: any) {
-        console.error("markAsRead error:", err);
-        res.status(500).json({
-            success: false,
-            message: err.message,
-        });
-    }
-};
-export const getFollowConversations = async (req: AuthRequest, res: Response) => {
-  try {
-    const convos = await chatService.getFollowConversations();
-    res.json({ success: true, data: convos });
-  } catch (err: any) {
-    res.status(500).json({ success: false, message: err.message });
-  }
-};
+export const getFollowConversations = handle(200, async () => ({
+  data: await chatService.getFollowConversations(),
+}));
