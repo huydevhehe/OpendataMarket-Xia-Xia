@@ -6,7 +6,6 @@ const router = Router();
 
 // user
 router.get("/me", verifyToken, walletController.getMe);
-router.post("/topup", verifyToken, walletController.createTopup);
 
 // admin
 router.get(

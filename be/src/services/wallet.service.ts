@@ -1,24 +1,13 @@
 // be/src/services/wallet.service.ts
-import {
-  PrismaClient,
-  WalletTxType,
-  WalletTxStatus,
-} from "@prisma/client";
+import { WalletTxType, WalletTxStatus } from "@prisma/client";
 import { UserPayload } from "../middleware/VerifyToken";
+import prisma from "../utils/prisma";
+import { badRequest, notFound, optionalString, requireString } from "../utils/httpError";
 
-const prisma = new PrismaClient();
+const MAX_BALANCE = 2_000_000_000; // cột Int 32-bit
 
-const ensureWallet = async (userId: string) => {
-  let wallet = await prisma.wallet.findUnique({ where: { user_id: userId } });
-  if (!wallet) {
-    wallet = await prisma.wallet.create({
-      data: {
-        user_id: userId,
-      },
-    });
-  }
-  return wallet;
-};
+const ensureWallet = (userId: string) =>
+  prisma.wallet.upsert({ where: { user_id: userId }, create: { user_id: userId }, update: {} });
 
 export const getMyWallet = async (user: UserPayload) => {
   const wallet = await ensureWallet(user.user_id);
@@ -35,6 +24,12 @@ export const getMyWallet = async (user: UserPayload) => {
 
 // ADMIN: xem tất cả ví
 export const adminGetAllWallets = async () => {
+  // Tài khoản cũ chưa mở trang ví vẫn phải hiện để admin thao tác được
+  const missing = await prisma.user.findMany({ where: { wallet: null }, select: { user_id: true } });
+  if (missing.length) {
+    await prisma.wallet.createMany({ data: missing, skipDuplicates: true });
+  }
+
   return prisma.wallet.findMany({
     include: {
       user: {
@@ -52,34 +47,44 @@ export const adminGetAllWallets = async () => {
 
 // ADMIN: cộng / trừ tiền khả dụng
 export const adminAdjustWallet = async (
-  userId: string,
-  amountDelta: number,
-  reason?: string,
+  rawUserId: unknown,
+  rawDelta: unknown,
+  rawReason: unknown,
+  adminId: string,
 ) => {
-  if (!amountDelta) throw new Error("amountDelta phải khác 0");
+  const userId = requireString(rawUserId, "user_id", 100);
+  const delta = typeof rawDelta === "number" || typeof rawDelta === "string" ? Number(rawDelta) : NaN;
+  if (!Number.isSafeInteger(delta) || delta === 0 || Math.abs(delta) > MAX_BALANCE) {
+    throw badRequest("amountDelta phải là số nguyên khác 0");
+  }
+  const reason = optionalString(rawReason, "Lý do", 500);
+
+  if (!(await prisma.user.findUnique({ where: { user_id: userId } }))) {
+    throw notFound("Không tìm thấy người dùng");
+  }
+  await ensureWallet(userId);
 
   return prisma.$transaction(async (tx) => {
-    let wallet = await tx.wallet.findUnique({ where: { user_id: userId } });
-    if (!wallet) {
-      wallet = await tx.wallet.create({ data: { user_id: userId } });
+    const changed = await tx.wallet.updateMany({
+      where: {
+        user_id: userId,
+        balance: delta < 0 ? { gte: -delta } : { lte: MAX_BALANCE - delta },
+      },
+      data: { balance: { increment: delta } },
+    });
+    if (changed.count !== 1) {
+      throw badRequest(delta < 0 ? "Số dư không đủ để trừ" : "Số dư vượt quá giới hạn");
     }
 
-    const updated = await tx.wallet.update({
-      where: { wallet_id: wallet.wallet_id },
-      data: {
-        balance: { increment: amountDelta },
-      },
-    });
-
+    const updated = await tx.wallet.findUniqueOrThrow({ where: { user_id: userId } });
+    const label = reason || `Admin điều chỉnh số dư (${delta > 0 ? "cộng" : "trừ"})`;
     await tx.walletTransaction.create({
       data: {
-        wallet_id: wallet.wallet_id,
+        wallet_id: updated.wallet_id,
         type: WalletTxType.ADJUST,
         status: WalletTxStatus.COMPLETED,
-        amount: amountDelta,
-        description:
-          reason ||
-          `Admin điều chỉnh số dư (${amountDelta > 0 ? "cộng" : "trừ"})`,
+        amount: delta,
+        description: `${label} (AdminID: ${adminId})`,
       },
     });
 

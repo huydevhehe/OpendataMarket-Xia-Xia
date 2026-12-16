@@ -1,49 +1,42 @@
 // be/src/services/withdraw.service.ts
 import {
-  PrismaClient,
+  Prisma,
   WithdrawStatus,
   WalletTxType,
   WalletTxStatus,
 } from "@prisma/client";
 import { UserPayload } from "../middleware/VerifyToken";
+import prisma from "../utils/prisma";
+import { badRequest, conflict, notFound, optionalString, requireString, toPositiveInt } from "../utils/httpError";
 
-const prisma = new PrismaClient();
+const MIN_WITHDRAW = 100;
 
 // Seller tạo yêu cầu rút tiền
 export const createWithdrawRequest = async (
   user: UserPayload,
-  amount: number,
-  note?: string,
+  rawAmount: unknown,
+  rawNote?: unknown,
 ) => {
-  if (user.role !== "seller") {
-    throw new Error("Chỉ seller mới được rút tiền");
-  }
+  const amount = toPositiveInt(rawAmount, "Số tiền rút");
+  if (amount < MIN_WITHDRAW) throw badRequest(`Số tiền rút tối thiểu là NT$ ${MIN_WITHDRAW}`);
+  const note = optionalString(rawNote, "Ghi chú", 500);
 
-  if (!amount || amount <= 0) {
-    throw new Error("Số tiền rút phải > 0");
+  const seller = await prisma.user.findUnique({ where: { user_id: user.user_id } });
+  if (!seller?.bank_account) {
+    throw badRequest("Vui lòng cập nhật tài khoản ngân hàng trong hồ sơ trước khi rút tiền");
   }
 
   return prisma.$transaction(async (tx) => {
-    let wallet = await tx.wallet.findUnique({
-      where: { user_id: user.user_id },
-    });
-
-    if (!wallet) {
-      throw new Error("Seller chưa có ví");
-    }
-
-    if (wallet.balance < amount) {
-      throw new Error("Số dư ví không đủ để rút");
-    }
-
-    // 1. Chuyển từ balance sang pending_balance (chờ admin duyệt)
-    await tx.wallet.update({
-      where: { wallet_id: wallet.wallet_id },
+    // 1. Chuyển từ balance sang pending_balance, chỉ khi còn đủ tiền (một lệnh duy nhất)
+    const held = await tx.wallet.updateMany({
+      where: { user_id: user.user_id, balance: { gte: amount } },
       data: {
         balance: { decrement: amount },
         pending_balance: { increment: amount },
       },
     });
+    if (held.count !== 1) throw badRequest("Số dư ví không đủ để rút");
+    const wallet = await tx.wallet.findUniqueOrThrow({ where: { user_id: user.user_id } });
 
     // 2. Log transaction (WITHDRAW_REQ)
     await tx.walletTransaction.create({
@@ -57,7 +50,7 @@ export const createWithdrawRequest = async (
     });
 
     // 3. Tạo WithdrawRequest
-    const withdraw = await tx.withdrawRequest.create({
+    return tx.withdrawRequest.create({
       data: {
         user_id: user.user_id,
         amount,
@@ -65,8 +58,6 @@ export const createWithdrawRequest = async (
         note,
       },
     });
-
-    return withdraw;
   });
 };
 
@@ -78,7 +69,7 @@ export const getMyWithdrawRequests = async (user: UserPayload) => {
   });
 };
 
-// Admin xem tất cả yêu cầu rút
+// Admin xem tất cả yêu cầu rút (kèm tài khoản ngân hàng để chuyển khoản)
 export const adminGetAllWithdrawRequests = async () => {
   return prisma.withdrawRequest.findMany({
     orderBy: { created_at: "desc" },
@@ -89,6 +80,9 @@ export const adminGetAllWithdrawRequests = async () => {
           full_name: true,
           email: true,
           role: true,
+          bank_name: true,
+          bank_account: true,
+          bank_user_name: true,
         },
       },
       admin: {
@@ -102,100 +96,76 @@ export const adminGetAllWithdrawRequests = async () => {
   });
 };
 
-// Admin approve
-export const adminApproveWithdraw = async (
+// Đổi PENDING -> APPROVED/REJECTED bằng một lệnh có điều kiện: chỉ một thao tác thắng
+const claimRequest = async (
+  tx: Prisma.TransactionClient,
   withdraw_id: string,
-  adminId: string,
+  data: Prisma.WithdrawRequestUncheckedUpdateManyInput,
 ) => {
+  const claimed = await tx.withdrawRequest.updateMany({
+    where: { withdraw_id, status: WithdrawStatus.PENDING },
+    data: { ...data, processed_at: new Date() },
+  });
+  if (claimed.count !== 1) {
+    if (!(await tx.withdrawRequest.findUnique({ where: { withdraw_id } }))) {
+      throw notFound("Yêu cầu rút không tồn tại");
+    }
+    throw conflict("Yêu cầu rút đã được xử lý");
+  }
+  return tx.withdrawRequest.findUniqueOrThrow({ where: { withdraw_id } });
+};
+
+const moveFromPending = async (
+  tx: Prisma.TransactionClient,
+  userId: string,
+  amount: number,
+  refund: boolean,
+) => {
+  const moved = await tx.wallet.updateMany({
+    where: { user_id: userId, pending_balance: { gte: amount } },
+    data: {
+      pending_balance: { decrement: amount },
+      ...(refund ? { balance: { increment: amount } } : {}),
+    },
+  });
+  if (moved.count !== 1) throw conflict("pending_balance không đủ, cần kiểm tra lại ví");
+  return tx.wallet.findUniqueOrThrow({ where: { user_id: userId } });
+};
+
+// Admin approve
+export const adminApproveWithdraw = async (rawId: unknown, adminId: string) => {
+  const withdraw_id = requireString(rawId, "withdraw_id", 100);
   return prisma.$transaction(async (tx) => {
-    const request = await tx.withdrawRequest.findUnique({
-      where: { withdraw_id },
-    });
+    const request = await claimRequest(tx, withdraw_id, { status: WithdrawStatus.APPROVED, admin_id: adminId });
+    // Tiền đã bị trừ khỏi balance khi tạo request, giờ chỉ giảm pending_balance
+    const wallet = await moveFromPending(tx, request.user_id, request.amount, false);
 
-    if (!request) throw new Error("Yêu cầu rút không tồn tại");
-    if (request.status !== WithdrawStatus.PENDING) {
-      throw new Error("Yêu cầu rút đã được xử lý");
-    }
-
-    const wallet = await tx.wallet.findUnique({
-      where: { user_id: request.user_id },
-    });
-
-    if (!wallet) throw new Error("Ví của seller không tồn tại");
-
-    if (wallet.pending_balance < request.amount) {
-      throw new Error("pending_balance không đủ để duyệt rút");
-    }
-
-    // Tiền đã bị trừ khỏi balance khi tạo request
-    // Giờ chỉ giảm pending_balance (tiền rời khỏi hệ thống)
-    await tx.wallet.update({
-      where: { wallet_id: wallet.wallet_id },
-      data: {
-        pending_balance: { decrement: request.amount },
-      },
-    });
-
-    // Transaction log WITHDRAW_DONE (không tác động balance)
     await tx.walletTransaction.create({
       data: {
         wallet_id: wallet.wallet_id,
         type: WalletTxType.WITHDRAW_DONE,
         status: WalletTxStatus.COMPLETED,
         amount: 0,
-        description: "Admin xác nhận đã chuyển tiền rút",
+        description: `Admin xác nhận đã chuyển NT$ ${request.amount}`,
       },
     });
 
-    const updated = await tx.withdrawRequest.update({
-      where: { withdraw_id },
-      data: {
-        status: WithdrawStatus.APPROVED,
-        processed_at: new Date(),
-        admin_id: adminId,
-      },
-    });
-
-    return updated;
+    return request;
   });
 };
 
 // Admin reject
-export const adminRejectWithdraw = async (
-  withdraw_id: string,
-  adminId: string,
-  note?: string,
-) => {
+export const adminRejectWithdraw = async (rawId: unknown, adminId: string, rawNote?: unknown) => {
+  const withdraw_id = requireString(rawId, "withdraw_id", 100);
+  const note = optionalString(rawNote, "Ghi chú", 500);
   return prisma.$transaction(async (tx) => {
-    const request = await tx.withdrawRequest.findUnique({
-      where: { withdraw_id },
+    const request = await claimRequest(tx, withdraw_id, {
+      status: WithdrawStatus.REJECTED,
+      admin_id: adminId,
+      ...(note ? { note } : {}),
     });
+    const wallet = await moveFromPending(tx, request.user_id, request.amount, true);
 
-    if (!request) throw new Error("Yêu cầu rút không tồn tại");
-    if (request.status !== WithdrawStatus.PENDING) {
-      throw new Error("Yêu cầu rút đã được xử lý");
-    }
-
-    const wallet = await tx.wallet.findUnique({
-      where: { user_id: request.user_id },
-    });
-
-    if (!wallet) throw new Error("Ví của seller không tồn tại");
-
-    if (wallet.pending_balance < request.amount) {
-      throw new Error("pending_balance không đủ để hoàn lại");
-    }
-
-    // Hoàn lại tiền: pending_balance giảm, balance tăng
-    await tx.wallet.update({
-      where: { wallet_id: wallet.wallet_id },
-      data: {
-        pending_balance: { decrement: request.amount },
-        balance: { increment: request.amount },
-      },
-    });
-
-    // Transaction log ADJUST
     await tx.walletTransaction.create({
       data: {
         wallet_id: wallet.wallet_id,
@@ -206,16 +176,6 @@ export const adminRejectWithdraw = async (
       },
     });
 
-    const updated = await tx.withdrawRequest.update({
-      where: { withdraw_id },
-      data: {
-        status: WithdrawStatus.REJECTED,
-        processed_at: new Date(),
-        admin_id: adminId,
-        note: note ?? request.note,
-      },
-    });
-
-    return updated;
+    return request;
   });
 };
