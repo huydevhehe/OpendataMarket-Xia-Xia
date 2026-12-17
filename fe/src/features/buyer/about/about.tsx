@@ -1,7 +1,6 @@
 "use client";
 
-import Image from "next/image";
-import { Brain, Github, Linkedin } from "lucide-react";
+import { Brain } from "lucide-react";
 import { motion } from "framer-motion";
 
 // Animation variants
@@ -105,120 +104,6 @@ export default function AboutPage() {
     </p>
 </motion.section>
 
-                {/* MENTOR */}
-                <motion.section variants={fadeUp} className="mb-32">
-                    <h2 className="text-3xl font-semibold mb-10">Chuyên gia cố vấn dự án</h2>
-
-                    <motion.div
-                        whileHover={{ scale: 1.01 }}
-                        className="
-                            relative bg-slate-900/40 p-12 rounded-3xl 
-                            border border-purple-500/25 shadow-[0_0_40px_rgba(155,77,255,0.3)]
-                            backdrop-blur-xl
-                        "
-                    >
-                        {/* Avatar */}
-                        <div className="absolute -top-20 left-1/2 -translate-x-1/2">
-                            <div className="
-                                w-40 h-40 rounded-full overflow-hidden 
-                                ring-4 ring-purple-500/40 shadow-[0_0_40px_rgba(155,77,255,0.6)]
-                            ">
-                                <Image
-                                    src="/upload/thanhhien.jpg"
-                                    alt="Vũ Thanh Hiền"
-                                    width={260}
-                                    height={260}
-                                    className="object-cover w-full h-full"
-                                />
-                            </div>
-                        </div>
-
-                        <div className="mt-28 text-center">
-                            <h3 className="text-3xl font-bold">Vũ Thanh Hiền</h3>
-                            <p className="text-purple-300 text-lg font-medium">Cố vấn kỹ thuật & Mentor dự án</p>
-                            <p className="text-gray-400 text-sm mt-1">Tiến sĩ KH Máy tính – HUTECH</p>
-
-                            {/* Tags */}
-                            <div className="flex justify-center flex-wrap gap-3 mt-4">
-                                {["Hướng dẫn đồ án", "Thực hành dự án thực tế", "AI & Machine Learning"].map((tag, i) => (
-                                    <span
-                                        key={i}
-                                        className="px-4 py-1 text-xs rounded-full bg-purple-600/20 text-purple-300 border border-purple-500/30"
-                                    >
-                                        {tag}
-                                    </span>
-                                ))}
-                            </div>
-
-                            <p className="mt-6 text-gray-300 leading-relaxed text-lg max-w-3xl mx-auto">
-                                Thầy Hiền đã đồng hành cùng nhiều thế hệ sinh viên trong việc triển khai các dự án thực tế,
-                                giúp sinh viên hiểu sâu công nghệ, tối ưu kỹ thuật và xây dựng tư duy phát triển phần mềm đúng chuẩn doanh nghiệp.
-                            </p>
-
-                            {/* Social */}
-                            <div className="flex justify-center gap-6 mt-6">
-                                <Github className="w-6 h-6 hover:text-purple-300 cursor-pointer" />
-                                <Linkedin className="w-6 h-6 hover:text-purple-300 cursor-pointer" />
-                            </div>
-                        </div>
-                    </motion.div>
-                </motion.section>
-
-                {/* TEAM */}
-                <motion.section variants={fadeUp} className="mb-32">
-                    <h2 className="text-3xl font-semibold mb-10">Đội ngũ phát triển</h2>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-10">
-
-                        {/* Member card template */}
-                        {[
-                            { name: "Lâm Quốc Bảo", avatar: null, role: "Developer / Data Engineer" },
-                            { name: "Nguyễn Quốc Huy", avatar: "/upload/quochuy.jpg", role: "Full Stack Developer" },
-                            { name: "Đào Quốc Bảo", avatar: null, role: "Developer / Data Engineer" }
-                        ].map((m, i) => (
-                            <motion.div
-                                key={i}
-                                whileHover={{ rotateX: 8, rotateY: -8, scale: 1.03 }}
-                                className="
-                                    bg-slate-900/50 p-8 rounded-2xl text-center 
-                                    border border-purple-400/20 shadow-[0_0_30px_rgba(155,77,255,0.15)]
-                                    transition
-                                "
-                            >
-                                {/* Avatar */}
-                                {m.avatar ? (
-                                    <div className="
-                                        w-28 h-28 rounded-full overflow-hidden mx-auto mb-4
-                                        ring-4 ring-cyan-300/40 shadow-[0_0_35px_rgba(42,255,211,0.4)]
-                                    ">
-                                        <Image
-                                            src={m.avatar}
-                                            alt={m.name}
-                                            width={260}
-                                            height={260}
-                                            className="object-cover w-full h-full"
-                                        />
-                                    </div>
-                                ) : (
-                                    <div className="w-24 h-24 bg-purple-600 rounded-full mx-auto mb-4 flex items-center justify-center text-white text-3xl font-bold">
-                                        {m.name.split(" ").map(n => n[0]).join("")}
-                                    </div>
-                                )}
-
-                                <h3 className="font-semibold text-xl">{m.name}</h3>
-                                <p className="text-gray-400 text-sm">{m.role}</p>
-
-                                {/* Social */}
-                                <div className="flex justify-center gap-4 mt-4">
-                                    <Github className="w-5 h-5 hover:text-purple-300 cursor-pointer" />
-                                    <Linkedin className="w-5 h-5 hover:text-purple-300 cursor-pointer" />
-                                </div>
-                            </motion.div>
-                        ))}
-                    </div>
-                </motion.section>
-
-                
 
             </motion.div>
 

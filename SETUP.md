@@ -116,4 +116,3 @@ Các ảnh sau được code gọi tới nhưng chưa từng có trong dự án.
 
 - `upload/qr-code.png`: mã QR ở trang nạp tiền. **Thiếu thì người dùng không có mã để chuyển khoản.** `.gitignore` đang bỏ qua mọi thư mục `upload/`, nên file này phải chép tay.
 - `logo-ai.png`, `logo-powerbi.png`: logo ở trang chi tiết dataset.
-- `upload/thanhhien.jpg`: ảnh ở trang giới thiệu.
