@@ -35,11 +35,22 @@ import { autoReleaseExpiredEscrows } from "./services/escrow.service";
 const app = express();
 const port = Number(process.env.PORT) || 3001;
 
+// Origin được phép gọi API. Mặc định là localhost:3000/3001; thêm origin khác qua
+// biến môi trường CORS_ORIGINS (phân cách bằng dấu phẩy), ví dụ khi cổng 3000 đang bị chiếm.
+const allowedOrigins = [
+  "http://localhost:3000",
+  "http://localhost:3001",
+  ...(process.env.CORS_ORIGINS || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean),
+];
+
 // ✅ Create HTTP server & Socket.IO
 const server = http.createServer(app);
 const io = new Server(server, {
     cors: {
-        origin: ["http://localhost:3000", "http://localhost:3001"],
+        origin: allowedOrigins,
         methods: ["GET", "POST"],
         credentials: true,
     },
@@ -48,7 +59,7 @@ const io = new Server(server, {
 // ✅ Middleware
 app.use(
   cors({
-    origin: ["http://localhost:3000", "http://localhost:3001"],
+    origin: allowedOrigins,
 
     credentials: true,
     allowedHeaders: ["Content-Type", "Authorization"],
