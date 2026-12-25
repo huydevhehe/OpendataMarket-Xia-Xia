@@ -1,5 +1,10 @@
 "use client";
 
+import { apiError } from "@/lib/apiError";
+import { tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
+import { getToken } from "@/lib/session";
+import { API_BASE } from "@/lib/apiBase";
 import { useState, useEffect } from "react";
 import { Star } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -13,6 +18,7 @@ interface ReviewModalProps {
 }
 
 export default function ReviewModal({ open, onClose, datasetId, orderId, onSubmitted }: ReviewModalProps) {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
     const router = useRouter();
 
     const [rating, setRating] = useState(5);
@@ -31,9 +37,9 @@ export default function ReviewModal({ open, onClose, datasetId, orderId, onSubmi
 
     const submitReview = async () => {
         try {
-            const token = localStorage.getItem("accessToken");
+            const token = getToken();
 
-            const res = await fetch("http://localhost:3001/review", {
+            const res = await fetch(`${API_BASE}/review`, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -50,7 +56,7 @@ export default function ReviewModal({ open, onClose, datasetId, orderId, onSubmi
             const data = await res.json();
 
             if (res.ok) {
-                alert("Đánh giá thành công!");
+                alert(tr("Đánh giá thành công!"));
 
                 // Cập nhật UI không reload
                 if (onSubmitted) onSubmitted(data);
@@ -60,11 +66,11 @@ export default function ReviewModal({ open, onClose, datasetId, orderId, onSubmi
 
                 onClose();
             } else {
-                alert(data.error || "Lỗi đánh giá!");
+                alert(apiError(data, tr("Lỗi đánh giá!")));
             }
         } catch (err) {
             console.log(err);
-            alert("Lỗi server.");
+            alert(tr("Lỗi server."));
         }
     };
 
@@ -72,10 +78,10 @@ export default function ReviewModal({ open, onClose, datasetId, orderId, onSubmi
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
             <div className="bg-slate-900 p-6 rounded-xl w-[90%] max-w-md border border-slate-700 shadow-xl">
 
-                <h2 className="text-xl font-bold text-white mb-3">Đánh giá dataset</h2>
+                <h2 className="text-xl font-bold text-white mb-3">{tr("Đánh giá dataset")}</h2>
 
                 <p className="text-gray-400 text-sm mb-3">
-                    Mã đơn hàng: {orderId}
+                    {tr("Mã đơn hàng:")} {orderId}
                 </p>
 
                 {/* STAR RATING */}
@@ -96,7 +102,7 @@ export default function ReviewModal({ open, onClose, datasetId, orderId, onSubmi
                 <textarea
                     className="w-full p-2 bg-slate-800 text-white rounded mb-4 resize-none"
                     rows={3}
-                    placeholder="Nhận xét của bạn..."
+                    placeholder={tr("Nhận xét của bạn...")}
                     value={comment}
                     onChange={(e) => setComment(e.target.value)}
                 />
@@ -109,13 +115,13 @@ export default function ReviewModal({ open, onClose, datasetId, orderId, onSubmi
                         }}
                         className="px-4 py-2 rounded bg-gray-600 text-white"
                     >
-                        Hủy
+                        {tr("Hủy")}
                     </button>
                     <button
                         onClick={submitReview}
                         className="px-4 py-2 rounded bg-yellow-500 text-black font-bold"
                     >
-                        Gửi đánh giá
+                        {tr("Gửi đánh giá")}
                     </button>
                 </div>
             </div>

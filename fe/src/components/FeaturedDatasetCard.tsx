@@ -1,9 +1,13 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
+import { assetUrl } from "@/lib/apiBase";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
+import { marketStats } from "@/lib/datasetStats";
 import { Dataset } from "@/types";
-import { Coins, UserCircle, Star, Database, Download } from "lucide-react";
+import { Coins, UserCircle, Star, ShoppingBag } from "lucide-react";
 
 interface FeaturedDatasetCardProps {
     dataset: Dataset;
@@ -11,10 +15,10 @@ interface FeaturedDatasetCardProps {
 }
 
 export default function FeaturedDatasetCard({ dataset, onView }: FeaturedDatasetCardProps) {
-    const imageUrl = dataset.thumbnail_url
-        ? `http://localhost:3001${dataset.thumbnail_url}`
-        : "/placeholder.png";
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
+    const imageUrl = assetUrl(dataset.thumbnail_url);
 
+    const { rating, purchases } = marketStats([dataset]);
     const priceVnd = dataset.price_vnd ?? 0;
     const priceEth = dataset.price_eth ?? 0;
 
@@ -23,7 +27,7 @@ export default function FeaturedDatasetCard({ dataset, onView }: FeaturedDataset
             ? `NT$ ${priceVnd.toLocaleString()} 元`
             : priceEth > 0
                 ? `${priceEth} ETH`
-                : "免費 (Free)";
+                : tr("免費 (Free)");
 
     const priceColor =
         priceVnd > 0 || priceEth > 0 ? "text-purple-300" : "text-green-400";
@@ -31,7 +35,7 @@ export default function FeaturedDatasetCard({ dataset, onView }: FeaturedDataset
     const sellerName =
         dataset?.seller?.full_name ||
         dataset?.seller?.email?.split("@")[0] ||
-        "Người bán ẩn danh";
+        tr("Người bán ẩn danh");
 
     return (
         <motion.div
@@ -54,14 +58,14 @@ export default function FeaturedDatasetCard({ dataset, onView }: FeaturedDataset
             <div className="relative z-10 p-10 flex flex-col justify-between h-full max-w-2xl">
                 <div>
                     <p className="text-sm font-medium text-purple-400 uppercase mb-2 tracking-widest">
-                        🔥 Featured Dataset
+                        {tr("🔥 Featured Dataset")}
                     </p>
                     <h1 className="text-4xl md:text-5xl font-extrabold bg-gradient-to-r from-purple-400 to-green-400 bg-clip-text text-transparent leading-tight drop-shadow-lg mb-4">
                         {dataset.title}
                     </h1>
                     <p className="text-gray-300 text-base md:text-lg mb-6 line-clamp-3">
                         {dataset.description ||
-                            "探索由台灣資料與 AI 社群所分享的高價值獨家開放資料集。"}
+                            tr("探索由台灣資料與 AI 社群所分享的高價值獨家開放資料集。")}
                     </p>
 
                     <div className="flex items-center gap-4 text-sm text-gray-400">
@@ -70,11 +74,10 @@ export default function FeaturedDatasetCard({ dataset, onView }: FeaturedDataset
                             {sellerName}
                         </span>
                         <span className="flex items-center gap-1">
-                            <Star className="w-4 h-4 text-yellow-400" /> 4.9
+                            <Star className="w-4 h-4 text-yellow-400" /> {rating === null ? "—" : rating.toFixed(1)}
                         </span>
                         <span className="flex items-center gap-1">
-                            <Download className="w-4 h-4 text-green-400" />{" "}
-                            {Math.floor(1200 + Math.random() * 600).toLocaleString()}
+                            <ShoppingBag className="w-4 h-4 text-green-400" /> {purchases}
                         </span>
                     </div>
                 </div>
@@ -89,7 +92,7 @@ export default function FeaturedDatasetCard({ dataset, onView }: FeaturedDataset
                         size="lg"
                         className="bg-gradient-to-r from-purple-600 to-green-500 text-white font-bold text-base shadow-md hover:shadow-lg hover:from-purple-500 hover:to-green-400 transition-all duration-300"
                     >
-                        Khám phá ngay →
+                        {tr("Khám phá ngay →")}
                     </Button>
                 </div>
             </div>

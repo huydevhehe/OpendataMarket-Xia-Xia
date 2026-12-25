@@ -1,5 +1,12 @@
 "use client";
 
+import { ledgerDescription } from "@/lib/ledgerDescription";
+import { dateLocale, tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
+import { apiError } from "@/lib/apiError";
+import LoadError from "@/components/LoadError";
+import { getToken } from "@/lib/session";
+import { API_BASE } from "@/lib/apiBase";
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "sonner";
@@ -9,7 +16,6 @@ import { Badge } from "@/components/ui/badge";
 import { CheckCircle2, XCircle, Clock3, Wallet2, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
 
 interface DepositRequest {
   wallet_tx_id: string;
@@ -17,6 +23,7 @@ interface DepositRequest {
   status: string;
   description: string;
   created_at: string;
+  transfer_code: string; // mã người nạp ghi khi chuyển khoản
   wallet: {
     user: {
       full_name: string;
@@ -26,21 +33,24 @@ interface DepositRequest {
 }
 
 export default function AdminDepositPage() {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
   const [requests, setRequests] = useState<DepositRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [search, setSearch] = useState("");
   const [actionId, setActionId] = useState<string | null>(null);
 
   const fetchRequests = async () => {
-    const token = localStorage.getItem("accessToken");
+    const token = getToken();
     try {
       setLoading(true);
+      setLoadError(null);
       const res = await axios.get<DepositRequest[]>(`${API_BASE}/deposit/admin/pending`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       setRequests(res.data);
     } catch (error) {
-      toast.error("Không thể tải danh sách nạp tiền.");
+      setLoadError(error);
     } finally {
       setLoading(false);
     }
@@ -51,18 +61,18 @@ export default function AdminDepositPage() {
   }, []);
 
   const handleApprove = async (id: string) => {
-    const token = localStorage.getItem("accessToken");
-    if (!confirm("Bạn có chắc chắn muốn DUYỆT yêu cầu nạp tiền này?")) return;
+    const token = getToken();
+    if (!confirm(tr("Bạn có chắc chắn muốn DUYỆT yêu cầu nạp tiền này?"))) return;
     setActionId(id);
 
     try {
       await axios.post(`${API_BASE}/deposit/admin/approve/${id}`, {}, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      toast.success("Đã duyệt nạp tiền thành công!");
+      toast.success(tr("Đã duyệt nạp tiền thành công!"));
       fetchRequests();
     } catch (error: any) {
-      toast.error(error.response?.data?.error || "Duyệt thất bại.");
+      toast.error(apiError(error, tr("Duyệt thất bại.")));
       fetchRequests();
     } finally {
       setActionId(null);
@@ -70,18 +80,18 @@ export default function AdminDepositPage() {
   };
 
   const handleReject = async (id: string) => {
-    const token = localStorage.getItem("accessToken");
-    if (!confirm("Bạn có chắc chắn muốn TỪ CHỐI yêu cầu này?")) return;
+    const token = getToken();
+    if (!confirm(tr("Bạn có chắc chắn muốn TỪ CHỐI yêu cầu này?"))) return;
     setActionId(id);
 
     try {
       await axios.post(`${API_BASE}/deposit/admin/reject/${id}`, {}, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      toast.success("Đã từ chối yêu cầu.");
+      toast.success(tr("Đã từ chối yêu cầu."));
       fetchRequests();
     } catch (error: any) {
-      toast.error(error.response?.data?.error || "Từ chối thất bại.");
+      toast.error(apiError(error, tr("Từ chối thất bại.")));
       fetchRequests();
     } finally {
       setActionId(null);
@@ -90,7 +100,8 @@ export default function AdminDepositPage() {
 
   const filteredRequests = requests.filter(r => 
     (r.wallet?.user?.full_name || "").toLowerCase().includes(search.toLowerCase()) ||
-    (r.wallet?.user?.email || "").toLowerCase().includes(search.toLowerCase())
+    (r.wallet?.user?.email || "").toLowerCase().includes(search.toLowerCase()) ||
+    r.transfer_code.toLowerCase().includes(search.trim().toLowerCase())
   );
 
   return (
@@ -99,15 +110,15 @@ export default function AdminDepositPage() {
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
             <Wallet2 className="w-6 h-6 text-emerald-400" />
-            Duyệt nạp tiền thủ công
+            {tr("Duyệt nạp tiền thủ công")}
           </h1>
-          <p className="text-sm text-gray-400">Quản lý và phê duyệt các giao dịch nạp tiền từ người dùng.</p>
+          <p className="text-sm text-gray-400">{tr("Quản lý và phê duyệt các giao dịch nạp tiền từ người dùng.")}</p>
         </div>
 
         <div className="relative w-full md:w-80">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
           <Input 
-            placeholder="Tìm theo tên hoặc email..." 
+            placeholder={tr("Tìm theo tên, email hoặc mã chuyển khoản...")} 
             className="pl-10 bg-slate-900/50 border-slate-700"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -116,10 +127,12 @@ export default function AdminDepositPage() {
       </div>
 
       {loading ? (
-        <div className="text-center py-20 text-gray-400">Đang tải danh sách...</div>
+        <div className="text-center py-20 text-gray-400">{tr("Đang tải danh sách...")}</div>
+      ) : loadError ? (
+        <LoadError error={loadError} onRetry={fetchRequests} />
       ) : filteredRequests.length === 0 ? (
         <Card className="p-10 text-center bg-slate-900/50 border-slate-800 text-gray-400">
-          Không có yêu cầu nạp tiền nào đang chờ xử lý.
+          {tr("Không có yêu cầu nạp tiền nào đang chờ xử lý.")}
         </Card>
       ) : (
         <div className="grid gap-4">
@@ -139,10 +152,11 @@ export default function AdminDepositPage() {
                     <span className="text-gray-600">|</span>
                     <p className="text-gray-400 flex items-center gap-1">
                       <Clock3 className="w-3 h-3" />
-                      {new Date(req.created_at).toLocaleString("vi-VN")}
+                      {new Date(req.created_at).toLocaleString(dateLocale())}
                     </p>
                   </div>
-                  <p className="text-xs text-gray-500 italic">"{req.description}"</p>
+                  <p className="text-sm text-gray-300">{tr("Nội dung chuyển khoản:")} <span className="font-mono font-bold text-amber-400">{req.transfer_code}</span></p>
+                  <p className="text-xs text-gray-500 italic">"{ledgerDescription(req.description)}"</p>
                 </div>
               </div>
 
@@ -153,14 +167,14 @@ export default function AdminDepositPage() {
                   onClick={() => handleReject(req.wallet_tx_id)}
                   disabled={actionId !== null}
                 >
-                  <XCircle className="w-4 h-4 mr-2" /> Từ chối
+                  <XCircle className="w-4 h-4 mr-2" /> {tr("Từ chối")}
                 </Button>
                 <Button 
                   className="bg-emerald-600 hover:bg-emerald-500 text-white"
                   onClick={() => handleApprove(req.wallet_tx_id)}
                   disabled={actionId !== null}
                 >
-                  <CheckCircle2 className="w-4 h-4 mr-2" /> Duyệt nạp tiền
+                  <CheckCircle2 className="w-4 h-4 mr-2" /> {tr("Duyệt nạp tiền")}
                 </Button>
               </div>
             </Card>

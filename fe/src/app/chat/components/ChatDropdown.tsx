@@ -1,5 +1,9 @@
 "use client";
 
+import { chatText } from "@/lib/chatMessages";
+import { dateLocale, tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
+import { API_BASE } from "@/lib/apiBase";
 import { useEffect, useState } from "react";
 import io, { Socket } from "socket.io-client";
 import Link from "next/link";
@@ -29,6 +33,7 @@ interface ChatDropdownProps {
 }
 
 export default function ChatDropdown({ token, onSelectConversation }: ChatDropdownProps) {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
     const [socket, setSocket] = useState<Socket | null>(null);
     const [unreadCount, setUnreadCount] = useState(0);
     const [hasNewMsg, setHasNewMsg] = useState(false);
@@ -38,17 +43,19 @@ export default function ChatDropdown({ token, onSelectConversation }: ChatDropdo
 
     useEffect(() => {
         if (!token) return;
-        const s = io("http://localhost:3001", {
+        const s = io(API_BASE, {
             auth: { token },
             transports: ["websocket"],
         });
         setSocket(s);
 
-        s.on("receive_message", () => {
+        s.on("receive_message", (msg: { sender_id: string }) => {
+            refetch();
+            // Máy chủ gửi lại cả tin do chính mình gửi, tin đó không tính là chưa đọc
+            if (msg.sender_id === decodeToken(token)?.user_id) return;
             setUnreadCount((prev) => prev + 1);
             setHasNewMsg(true);
             setTimeout(() => setHasNewMsg(false), 1500);
-            refetch();
         });
 
         // ✅ Cleanup chuẩn cho TypeScript
@@ -60,7 +67,7 @@ export default function ChatDropdown({ token, onSelectConversation }: ChatDropdo
 
     const formatShortTime = (dateStr: string) => {
         const date = new Date(dateStr);
-        return date.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+        return date.toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
     };
 // ==============================================
 // 🔥 Sort admin lên đầu + tin nhắn mới nhất
@@ -101,7 +108,7 @@ const sortedConversations = conversations
                 className="w-80 bg-slate-900 border border-slate-800 shadow-xl p-1"
             >
                 <DropdownMenuLabel className="text-purple-400 font-semibold p-2">
-                    Tin nhắn gần đây
+                    {tr("Tin nhắn gần đây")}
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator className="bg-slate-800" />
 
@@ -113,7 +120,7 @@ const sortedConversations = conversations
                         const name =
                             partner?.full_name ||
                             partner?.email?.split("@")[0] ||
-                            "Người dùng";
+                            tr("Người dùng");
                         const lastMsg = c.messages?.[0];
                         const isUnread = lastMsg && !lastMsg.is_read && lastMsg.sender_id !== decoded?.user_id;
 
@@ -136,7 +143,7 @@ const sortedConversations = conversations
                                         {name}
                                     </p>
                                     <p className={`text-xs truncate mt-0.5 ${isUnread ? "font-medium text-purple-200" : "text-gray-400"}`}>
-                                        {lastMsg?.content || "Không có tin nhắn"}
+                                        {lastMsg?.content ? chatText(lastMsg.content) : tr("Không có tin nhắn")}
                                     </p>
                                 </div>
                                 {lastMsg?.created_at && (
@@ -149,7 +156,7 @@ const sortedConversations = conversations
                     })
                 ) : (
                     <p className="text-gray-500 text-sm text-center p-4">
-                        Không có hội thoại nào
+                        {tr("Không có hội thoại nào")}
                     </p>
                 )}
 
@@ -160,7 +167,7 @@ const sortedConversations = conversations
                         target="_blank"
                         className="text-center w-full text-purple-400 font-semibold py-1.5 hover:text-purple-300 transition"
                     >
-                        Xem tất cả tin nhắn
+                        {tr("Xem tất cả tin nhắn")}
                     </Link>
                 </DropdownMenuItem>
             </DropdownMenuContent>

@@ -1,10 +1,12 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
 import { Download, Eye, FileSpreadsheet, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useParams } from "next/navigation";
 import { useDatasetPreview } from "@/hooks/dataset/useDatasetPreview";
-import { getDatasetDownloadUrl } from "@/lib/datasetDownloadUrl";
+import { startDownload } from "@/lib/startDownload";
 import {
     Dialog,
     DialogContent,
@@ -14,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 
 export default function DatasetPreviewSection() {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
     const { id } = useParams();
     const { data, isLoading, error } = useDatasetPreview(id as string);
     const { data: fullData } = useDatasetPreview(id as string, 50); // 👈 lấy thêm 50 dòng khi modal mở
@@ -24,24 +27,8 @@ export default function DatasetPreviewSection() {
     const columnsFull = fullData?.columns || [];
     const rowsFull = fullData?.rows || [];
 
-    const handleSampleDownload = () => {
-        const sampleUrl = `http://localhost:3001/dataset/${encodeURIComponent(id as string)}/sample`;
-        window.open(sampleUrl, "_blank");
-    };
-
-
-    const handleDownload = () => {
-        const token = localStorage.getItem("accessToken");
-        if (!token) {
-            alert("⚠️ Bạn cần đăng nhập để tải dataset này!");
-            return;
-        }
-        const downloadUrl = getDatasetDownloadUrl(id as string, token);
-        window.open(downloadUrl, "_blank");
-    };
-
     if (isLoading)
-        return <div className="text-gray-400 mt-10">Đang tải dữ liệu mẫu...</div>;
+        return <div className="text-gray-400 mt-10">{tr("Đang tải dữ liệu mẫu...")}</div>;
     if (error)
         return null; // Không có file preview thì ẩn section này đi, không hiện lỗi
 
@@ -52,7 +39,7 @@ export default function DatasetPreviewSection() {
                 <div className="flex items-center gap-3">
                     <FileSpreadsheet className="w-6 h-6 text-green-400" />
                     <h3 className="text-2xl font-semibold text-gray-100">
-                        Dataset Preview
+                        {tr("Dataset Preview")}
                     </h3>
                 </div>
                 <div className="flex gap-3">
@@ -63,13 +50,13 @@ export default function DatasetPreviewSection() {
                                 className="border border-gray-600 text-gray-300 hover:bg-purple-600/20"
                             >
                                 <Eye className="w-4 h-4 mr-2" />
-                                Xem toàn bộ
+                                {tr("Xem toàn bộ")}
                             </Button>
                         </DialogTrigger>
                         <DialogContent className="max-w-5xl bg-[#0f172a] border border-gray-700">
                             <DialogHeader>
                                 <DialogTitle className="text-xl text-gray-100 mb-4">
-                                    Toàn bộ Dataset (50 dòng đầu)
+                                    {tr("Toàn bộ Dataset (50 dòng đầu)")}
                                 </DialogTitle>
                             </DialogHeader>
                             <div className="overflow-x-auto max-h-[70vh]">
@@ -103,11 +90,11 @@ export default function DatasetPreviewSection() {
                     </Dialog>
 
                     <Button
-                        onClick={handleSampleDownload} // ✅ gọi API sample, không phải full
+                        onClick={() => startDownload(id as string, "sample")}
                         className="bg-gradient-to-r from-purple-500 to-green-500 text-white hover:shadow-lg"
                     >
                         <Download className="w-4 h-4 mr-2" />
-                        Tải file mẫu (.csv)
+                        {tr("Tải file mẫu (.csv)")}
                     </Button>
 
                 </div>
@@ -146,8 +133,7 @@ export default function DatasetPreviewSection() {
             <div className="flex items-center gap-3 bg-[#1a1f2e] border border-gray-700 rounded-lg px-4 py-3">
                 <AlertCircle className="w-5 h-5 text-yellow-400" />
                 <p className="text-gray-400 text-sm">
-                    Đây chỉ là 5 dòng đầu tiên của dataset. Nhấn “Xem toàn bộ” để xem
-                    thêm 50 dòng, hoặc tải file mẫu.
+                    {tr("Đây chỉ là 5 dòng đầu tiên của dataset. Nhấn “Xem toàn bộ” để xem thêm 50 dòng, hoặc tải file mẫu.")}
                 </p>
             </div>
         </section>

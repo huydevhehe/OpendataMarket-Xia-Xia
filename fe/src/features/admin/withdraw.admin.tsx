@@ -1,5 +1,11 @@
 "use client";
 
+import { apiError } from "@/lib/apiError";
+import { dateLocale, tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
+import LoadError from "@/components/LoadError";
+import { getToken } from "@/lib/session";
+import { API_BASE } from "@/lib/apiBase";
 import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -33,17 +39,20 @@ type WithdrawRequest = {
   };
 };
 
+const STATUS_TEXT: Record<WithdrawStatus, string> = { PENDING: "Đang chờ duyệt", APPROVED: "Đã thanh toán", REJECTED: "Bị từ chối" };
+
 export default function WithdrawAdminFeature() {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
   const [items, setItems] = useState<WithdrawRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [actionId, setActionId] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
 
-  const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      setToken(localStorage.getItem("accessToken"));
+      setToken(getToken());
     }
   }, []);
 
@@ -51,21 +60,22 @@ export default function WithdrawAdminFeature() {
     if (!token) return;
 
     setLoading(true);
+    setLoadError(null);
     try {
-      const res = await fetch(`${apiBase}/withdraw/admin`, {
+      const res = await fetch(`${API_BASE}/withdraw/admin`, {
         headers: { Authorization: `Bearer ${token}` },
         credentials: "include",
       });
 
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Không thể tải danh sách rút tiền");
+        throw new Error(data.error || tr("Không thể tải danh sách rút tiền"));
       }
 
       const data = (await res.json()) as WithdrawRequest[];
       setItems(data);
     } catch (error: any) {
-      toast.error(error.message || "Lỗi tải dữ liệu rút tiền");
+      setLoadError(error);
     } finally {
       setLoading(false);
     }
@@ -77,7 +87,7 @@ export default function WithdrawAdminFeature() {
 
   const postAction = async (path: string, body: any) => {
     if (!token) return;
-    const res = await fetch(`${apiBase}${path}`, {
+    const res = await fetch(`${API_BASE}${path}`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -88,36 +98,36 @@ export default function WithdrawAdminFeature() {
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      throw new Error(data.error || "Lỗi thao tác rút tiền");
+      throw new Error(data.error || tr("Lỗi thao tác rút tiền"));
     }
     return res.json().catch(() => ({}));
   };
 
   const handleApprove = async (id: string) => {
-    if (!confirm("Xác nhận ĐÃ chuyển khoản và duyệt yêu cầu rút tiền này?")) return;
+    if (!confirm(tr("Xác nhận ĐÃ chuyển khoản và duyệt yêu cầu rút tiền này?"))) return;
     setActionId(id);
     try {
       await postAction("/withdraw/admin/approve", { withdraw_id: id });
-      toast.success("Đã duyệt rút tiền");
+      toast.success(tr("Đã duyệt rút tiền"));
       fetchData();
     } catch (error: any) {
-      toast.error(error.message || "Lỗi duyệt rút tiền");
+      toast.error(apiError(error, tr("Lỗi duyệt rút tiền")));
     } finally {
       setActionId(null);
     }
   };
 
   const handleReject = async (id: string) => {
-    const input = prompt("Lý do từ chối (có thể bỏ trống):");
+    const input = prompt(tr("Lý do từ chối (có thể bỏ trống):"));
     if (input === null) return; // bấm Cancel thì không làm gì
     const note = input.trim() || undefined;
     setActionId(id);
     try {
       await postAction("/withdraw/admin/reject", { withdraw_id: id, note });
-      toast.success("Đã từ chối yêu cầu rút");
+      toast.success(tr("Đã từ chối yêu cầu rút"));
       fetchData();
     } catch (error: any) {
-      toast.error(error.message || "Lỗi từ chối rút tiền");
+      toast.error(apiError(error, tr("Lỗi từ chối rút tiền")));
     } finally {
       setActionId(null);
     }
@@ -133,9 +143,9 @@ export default function WithdrawAdminFeature() {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Quản lý rút tiền</h1>
+          <h1 className="text-xl font-semibold">{tr("Quản lý rút tiền")}</h1>
           <p className="text-sm text-muted-foreground">
-            Admin duyệt hoặc từ chối các yêu cầu rút tiền của seller.
+            {tr("Admin duyệt hoặc từ chối các yêu cầu rút tiền của seller.")}
           </p>
         </div>
         <Button
@@ -144,7 +154,7 @@ export default function WithdrawAdminFeature() {
           onClick={fetchData}
           disabled={loading}
         >
-          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Tải lại"}
+          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : tr("Tải lại")}
         </Button>
       </div>
 
@@ -152,9 +162,11 @@ export default function WithdrawAdminFeature() {
         <div className="flex justify-center py-16">
           <Loader2 className="w-8 h-8 animate-spin" />
         </div>
+      ) : loadError ? (
+        <LoadError error={loadError} onRetry={fetchData} />
       ) : items.length === 0 ? (
         <Card className="p-6 text-center text-sm text-muted-foreground">
-          Chưa có yêu cầu rút tiền nào.
+          {tr("Chưa có yêu cầu rút tiền nào.")}
         </Card>
       ) : (
         <div className="space-y-3">
@@ -166,38 +178,38 @@ export default function WithdrawAdminFeature() {
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <span className="font-medium text-sm">
-                    {w.user?.full_name || "Không rõ tên"}{" "}
+                    {w.user?.full_name || tr("Không rõ tên")}{" "}
                     <span className="text-xs text-muted-foreground">
-                      ({w.user?.email || "Không có email"})
+                      ({w.user?.email || tr("Không có email")})
                     </span>
                   </span>
                   <Badge className={statusStyle[w.status]}>
-                    {w.status}
+                    {tr(STATUS_TEXT[w.status])}
                   </Badge>
                 </div>
                 <p className="text-sm">
-                  提領金額 / Số tiền:{" "}
+                  {tr("Số tiền:")}{" "}
                   <span className="font-semibold">
                     NT$ {w.amount.toLocaleString()} 元
                   </span>
                 </p>
                 <p className="text-sm">
-                  Ngân hàng: {w.user?.bank_name || "—"} · STK:{" "}
-                  <span className="font-mono font-semibold">{w.user?.bank_account || "—"}</span> · Chủ TK:{" "}
+                  {tr("Ngân hàng:")} {w.user?.bank_name || "—"} {tr("· STK:")}{" "}
+                  <span className="font-mono font-semibold">{w.user?.bank_account || "—"}</span> {tr("· Chủ TK:")}{" "}
                   {w.user?.bank_user_name || "—"}
                 </p>
                 {w.note && (
                   <p className="text-xs text-muted-foreground">
-                    Ghi chú: {w.note}
+                    {tr("Ghi chú:")} {w.note}
                   </p>
                 )}
                 <p className="text-xs text-muted-foreground">
-                  Tạo lúc: {new Date(w.created_at).toLocaleString("vi-VN")}
+                  {tr("Tạo lúc:")} {new Date(w.created_at).toLocaleString(dateLocale())}
                 </p>
                 {w.processed_at && (
                   <p className="text-xs text-muted-foreground">
-                    Xử lý lúc:{" "}
-                    {new Date(w.processed_at).toLocaleString("vi-VN")}
+                    {tr("Xử lý lúc:")}{" "}
+                    {new Date(w.processed_at).toLocaleString(dateLocale())}
                   </p>
                 )}
               </div>
@@ -213,7 +225,7 @@ export default function WithdrawAdminFeature() {
                       {actionId === w.withdraw_id ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
                       ) : (
-                        "Duyệt"
+                        tr("Duyệt")
                       )}
                     </Button>
                     <Button
@@ -225,7 +237,7 @@ export default function WithdrawAdminFeature() {
                       {actionId === w.withdraw_id ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
                       ) : (
-                        "Từ chối"
+                        tr("Từ chối")
                       )}
                     </Button>
                   </>

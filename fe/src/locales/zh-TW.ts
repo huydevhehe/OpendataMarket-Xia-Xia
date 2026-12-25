@@ -166,7 +166,7 @@ export const zhTW = {
     sellerAction: "賣家處理動作",
     statusText: {
       PENDING: "待處理 (管理員/賣家審核中)",
-      SELLER_COMPENSATED: "賣家已提供補償",
+      SELLER_COMPENSATED: "賣家回報已處理",
       SELLER_REFUND: "賣家同意退款",
       ADMIN_REFUNDED: "管理員已核准全額退款",
       ADMIN_CLOSED: "申訴已結案",

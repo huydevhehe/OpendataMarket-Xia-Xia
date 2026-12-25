@@ -16,6 +16,7 @@ const transporter = nodemailer.createTransport({
 });
 
 export async function POST(req: Request) {
+    if (!process.env.GMAIL_USER || !process.env.GMAIL_PASS) return NextResponse.json({ ok: false });
     try {
         const body = await req.json();
         const { email, name } = schema.parse(body);

@@ -19,7 +19,7 @@ export interface AuthRequest extends Request {
  * Giải mã token và đối chiếu lại với DB: user phải còn tồn tại, chưa bị khoá,
  * và role luôn lấy theo DB (không tin role cũ nằm trong token).
  */
-export async function authenticate(token: string): Promise<{ user?: UserPayload; status?: number; error?: string }> {
+export async function authenticate(token: string): Promise<{ user?: UserPayload; status?: number; error?: string; code?: string }> {
   let decoded: any;
   try {
     decoded = jwt.verify(token, JWT_SECRET);
@@ -33,7 +33,7 @@ export async function authenticate(token: string): Promise<{ user?: UserPayload;
     select: { user_id: true, role: true, is_active: true, wallet_address: true },
   });
   if (!dbUser) return { status: 401, error: "Tài khoản không còn tồn tại" };
-  if (!dbUser.is_active) return { status: 403, error: "Tài khoản đã bị khoá" };
+  if (!dbUser.is_active) return { status: 403, error: "Tài khoản đã bị khoá", code: "ACCOUNT_LOCKED" };
 
   return {
     user: { user_id: dbUser.user_id, role: dbUser.role, wallet_address: dbUser.wallet_address || undefined },
@@ -58,7 +58,7 @@ export async function verifyToken(req: AuthRequest, res: Response, next: NextFun
 
   const result = await authenticate(token);
   if (!result.user) {
-    res.status(result.status!).json({ error: result.error });
+    res.status(result.status!).json({ error: result.error, code: result.code });
     return;
   }
   req.user = result.user;

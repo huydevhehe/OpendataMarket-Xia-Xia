@@ -1,18 +1,22 @@
 "use client";
 
+import { dateLocale, tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
+import LoadError from "@/components/LoadError";
 import { useReviews } from "@/hooks/review/useReview";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Star, MessageSquare } from "lucide-react";
 
 export default function SellerReviewPage() {
-    const { data: reviews, isLoading, error } = useReviews();
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
+    const { data: reviews, isLoading, error, refetch } = useReviews();
 
     if (isLoading) {
-        return <div className="p-6 text-gray-400">Đang tải đánh giá...</div>;
+        return <div className="p-6 text-gray-400">{tr("Đang tải đánh giá...")}</div>;
     }
 
     if (error) {
-        return <div className="p-6 text-red-400">Không thể tải danh sách đánh giá.</div>;
+        return <LoadError error={error} onRetry={refetch} />;
     }
 
     const reviewList = reviews || [];
@@ -22,10 +26,10 @@ export default function SellerReviewPage() {
             <div className="flex items-center justify-between">
                 <div>
                     <h2 className="text-2xl font-bold text-white flex items-center gap-2">
-                        <Star className="w-6 h-6 text-yellow-400" /> Quản lý Đánh giá
+                        <Star className="w-6 h-6 text-yellow-400" /> {tr("Quản lý Đánh giá")}
                     </h2>
                     <p className="text-sm text-gray-400">
-                        Xem các nhận xét và phản hồi của người mua về dataset của bạn.
+                        {tr("Xem các nhận xét và phản hồi của người mua về dataset của bạn.")}
                     </p>
                 </div>
             </div>
@@ -33,7 +37,7 @@ export default function SellerReviewPage() {
             {reviewList.length === 0 ? (
                 <Card className="bg-gray-900/60 border-gray-800 p-8 text-center text-gray-400">
                     <MessageSquare className="w-10 h-10 mx-auto mb-2 text-gray-600" />
-                    <p>Chưa có đánh giá nào từ người mua.</p>
+                    <p>{tr("Chưa có đánh giá nào từ người mua.")}</p>
                 </Card>
             ) : (
                 <div className="grid gap-4">
@@ -42,11 +46,11 @@ export default function SellerReviewPage() {
                             <CardHeader className="p-0 mb-3 flex flex-row items-center justify-between">
                                 <div>
                                     <CardTitle className="text-white text-base font-semibold">
-                                        {review.buyer?.full_name || "Người mua ẩn danh"}
+                                        {review.buyer?.full_name || tr("Người mua ẩn danh")}
                                     </CardTitle>
                                     <p className="text-xs text-gray-500">
                                         {review.dataset?.title ? `${review.dataset.title} · ` : ""}
-                                        {review.created_at ? new Date(review.created_at).toLocaleDateString("vi-VN") : ""}
+                                        {review.created_at ? new Date(review.created_at).toLocaleDateString(dateLocale()) : ""}
                                     </p>
                                 </div>
                                 <div className="flex items-center gap-1 bg-yellow-500/10 px-3 py-1 rounded-full border border-yellow-500/20">
@@ -55,10 +59,10 @@ export default function SellerReviewPage() {
                                 </div>
                             </CardHeader>
                             <CardContent className="p-0 text-sm text-gray-300">
-                                <p className="mb-2 italic">"{review.comment || "Không có nội dung nhận xét."}"</p>
+                                <p className="mb-2 italic">"{review.comment || tr("Không có nội dung nhận xét.")}"</p>
                                 {review.reply && (
                                     <div className="mt-3 p-3 bg-gray-800/80 rounded-lg border border-gray-700 text-xs text-emerald-300">
-                                        <span className="font-semibold text-white">Phản hồi của bạn: </span>
+                                        <span className="font-semibold text-white">{tr("Phản hồi của bạn:")} </span>
                                         {review.reply}
                                     </div>
                                 )}

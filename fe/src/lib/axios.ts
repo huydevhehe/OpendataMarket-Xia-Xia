@@ -1,8 +1,8 @@
-// lib/axios.ts
-import axios from 'axios';
+import axios from "axios";
+import { API_BASE } from "./apiBase";
 
 const api = axios.create({
-    baseURL: 'http://localhost:3001', // đổi thành base URL backend của bạn
+    baseURL: API_BASE,
     withCredentials: true,
 });
 

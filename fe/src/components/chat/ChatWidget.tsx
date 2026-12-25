@@ -1,4 +1,6 @@
 "use client";
+import { tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
 import { useEffect, useRef, useState } from "react";
 
 type Tone = "normal" | "danger" | "warning" | "safe" | "note";
@@ -11,6 +13,7 @@ const LS_DRAFT = "odm_chat_draft_v1";
 type FileMeta = { name: string; type: string; size: number };
 
 export default function ChatWidget({ onClose }: { onClose?: () => void }) {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -118,7 +121,7 @@ export default function ChatWidget({ onClose }: { onClose?: () => void }) {
       });
 
       const data = await res.json();
-      const reply = data?.reply ?? "Xin lỗi, có lỗi xảy ra.";
+      const reply = data?.reply ?? tr("Xin lỗi, có lỗi xảy ra.");
       const securityNote: string | undefined = data?.securityNote;
       const fileRiskLevel: string | undefined = data?.fileRiskLevel;
 
@@ -160,7 +163,7 @@ export default function ChatWidget({ onClose }: { onClose?: () => void }) {
         ...prev,
         {
           role: "assistant",
-          text: "Mạng lỗi, thử lại giúp mình nha.",
+          text: tr("Mạng lỗi, thử lại giúp mình nha."),
           tone: "normal",
         },
       ]);
@@ -201,7 +204,7 @@ export default function ChatWidget({ onClose }: { onClose?: () => void }) {
     const file = e.target.files?.[0];
     if (!file || sending || typing) return;
 
-    const infoLine = `Mình muốn kiểm tra độ an toàn của file: ${file.name} (${file.type || "unknown"}, ${file.size} bytes).`;
+    const infoLine = tr("Mình muốn kiểm tra độ an toàn của file: {0} ({1}, {2} bytes).", file.name, file.type || "unknown", file.size);
 
     const meta: FileMeta = {
       name: file.name,
@@ -236,7 +239,7 @@ export default function ChatWidget({ onClose }: { onClose?: () => void }) {
         <button
           onClick={onClose}
           className="absolute right-3 top-3 h-8 w-8 rounded-full hover:bg-white/15 grid place-items-center transition"
-          aria-label="Đóng"
+          aria-label={tr("Đóng")}
         >
           <svg width="18" height="18" viewBox="0 0 24 24">
             <path
@@ -257,9 +260,7 @@ export default function ChatWidget({ onClose }: { onClose?: () => void }) {
       >
         {messages.length === 0 && (
           <div className="text-sm text-slate-300/80 p-3 rounded-xl border border-white/10 bg-white/5">
-            Chào bạn 👋 Mình là trợ lý của OpenDataMarket. Hãy hỏi mình
-            về dataset, tài khoản, đơn hàng, thanh toán hoặc kiểm tra
-            an toàn link/file trước khi bạn tải lên/tải về trên sàn.
+            {tr("Chào bạn 👋 Mình là trợ lý của OpenDataMarket. Hãy hỏi mình về dataset, tài khoản, đơn hàng, thanh toán hoặc kiểm tra an toàn link/file trước khi bạn tải lên/tải về trên sàn.")}
           </div>
         )}
 
@@ -292,7 +293,7 @@ export default function ChatWidget({ onClose }: { onClose?: () => void }) {
           <div className="flex justify-start">
             <div className="px-3.5 py-2.5 rounded-2xl bg-white/8 ring-1 ring-white/10 shadow text-slate-100 flex items-center gap-2">
               <span className="text-xs text-slate-300">
-                Đang xử lý...
+                {tr("Đang xử lý...")}
               </span>
               <span className="inline-block w-2 h-2 rounded-full bg-white/70 animate-bounce" />
               <span className="inline-block w-2 h-2 rounded-full bg-white/60 animate-bounce [animation-delay:120ms]" />
@@ -317,7 +318,7 @@ export default function ChatWidget({ onClose }: { onClose?: () => void }) {
             type="button"
             onClick={() => fileInputRef.current?.click()}
             className="h-10 w-10 rounded-xl border border-white/10 bg-white/5 flex items-center justify-center text-slate-200 hover:bg-white/10 transition"
-            title="Chọn file để kiểm tra theo đuôi"
+            title={tr("Chọn file để kiểm tra theo đuôi")}
           >
             <svg
               width="18"
@@ -348,7 +349,7 @@ export default function ChatWidget({ onClose }: { onClose?: () => void }) {
             onKeyDown={(e) =>
               e.key === "Enter" && !e.shiftKey && send()
             }
-            placeholder="Nhập câu hỏi về sàn OpenDataMarket..."
+            placeholder={tr("Nhập câu hỏi về sàn OpenDataMarket...")}
             className="flex-1 px-4 py-2.5 rounded-xl bg-white/5 text-slate-100 placeholder:text-slate-400
                        border border-white/10 outline-none focus:border-sky-400/50 focus:ring-2 focus:ring-sky-500/30"
           />
@@ -359,7 +360,7 @@ export default function ChatWidget({ onClose }: { onClose?: () => void }) {
                        bg-gradient-to-br from-sky-500 to-indigo-600
                        shadow disabled:opacity-60 transition active:scale-95"
           >
-            Gửi
+            {tr("Gửi")}
           </button>
         </div>
       </div>

@@ -80,6 +80,7 @@ export interface Dataset {
     orders?: Order[];
     reviews?: Review[];
     tags?: Tag[];
+    _count?: { orders: number }; // số lượt mua thành công
 }
 
 // Order

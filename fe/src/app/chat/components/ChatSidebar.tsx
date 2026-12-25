@@ -1,5 +1,9 @@
 "use client";
 
+import { chatText } from "@/lib/chatMessages";
+import { dateLocale, tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
+import { getToken } from "@/lib/session";
 import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useConversations } from "@/hooks/chat/useConversations";
@@ -15,13 +19,14 @@ interface ChatSidebarProps {
 }
 
 export default function ChatSidebar({ activeTab = "direct", onClose }: ChatSidebarProps) {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
     const [token, setToken] = useState("");
     const [search, setSearch] = useState("");
     const router = useRouter();
     const pathname = usePathname();
 
     useEffect(() => {
-        const t = localStorage.getItem("accessToken") || "";
+        const t = getToken();
         setToken(t);
     }, []);
 
@@ -73,9 +78,9 @@ export default function ChatSidebar({ activeTab = "direct", onClose }: ChatSideb
         const date = new Date(dateStr);
         const now = new Date();
         const diff = (now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24);
-        if (diff < 1) return date.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
-        if (diff < 7) return date.toLocaleDateString("vi-VN", { weekday: "short" });
-        return date.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
+        if (diff < 1) return date.toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
+        if (diff < 7) return date.toLocaleDateString(dateLocale(), { weekday: "short" });
+        return date.toLocaleDateString(dateLocale(), { day: "2-digit", month: "2-digit" });
     };
 
     const sorted = conversations
@@ -105,7 +110,7 @@ export default function ChatSidebar({ activeTab = "direct", onClose }: ChatSideb
                     <div className="w-9 h-9 rounded-xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center">
                         <MessageSquare className="w-5 h-5 text-indigo-400" />
                     </div>
-                    <h2 className="font-bold text-xl text-white tracking-tight">Tin nhắn</h2>
+                    <h2 className="font-bold text-xl text-white tracking-tight">{tr("Tin nhắn")}</h2>
                 </div>
 
                 {/* Search */}
@@ -114,7 +119,7 @@ export default function ChatSidebar({ activeTab = "direct", onClose }: ChatSideb
                     <input
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
-                        placeholder="Tìm cuộc trò chuyện..."
+                        placeholder={tr("Tìm cuộc trò chuyện...")}
                         className="w-full bg-slate-800/60 border border-slate-700/50 rounded-xl pl-9 pr-4 py-2.5 text-sm text-gray-300 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500/60 focus:ring-1 focus:ring-indigo-500/30 transition"
                     />
                 </div>
@@ -131,7 +136,7 @@ export default function ChatSidebar({ activeTab = "direct", onClose }: ChatSideb
                                 }`}
                         >
                             <MessageSquare className="w-3.5 h-3.5" />
-                            Chat trực tiếp
+                            {tr("Chat trực tiếp")}
                         </button>
                         <button
                             onClick={() => router.push("/chat?tab=follow")}
@@ -142,7 +147,7 @@ export default function ChatSidebar({ activeTab = "direct", onClose }: ChatSideb
                                 }`}
                         >
                             <Users className="w-3.5 h-3.5" />
-                            Theo dõi
+                            {tr("Theo dõi")}
                         </button>
                     </div>
                 )}
@@ -153,13 +158,13 @@ export default function ChatSidebar({ activeTab = "direct", onClose }: ChatSideb
                 {sorted?.length === 0 && (
                     <div className="text-center text-slate-500 text-sm py-12 px-4">
                         <MessageSquare className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                        Không có hội thoại nào.
+                        {tr("Không có hội thoại nào.")}
                     </div>
                 )}
 
                 {sorted?.map((c) => {
                     const partner = decoded?.user_id === c.buyer_id ? c.seller : c.buyer;
-                    const name = partner?.full_name || partner?.email?.split("@")[0] || "Người dùng";
+                    const name = partner?.full_name || partner?.email?.split("@")[0] || tr("Người dùng");
                     const lastMsg = c.messages?.[0];
                     const isActive = pathname.includes(c.id);
                     const isUnread = lastMsg && !lastMsg.is_read && lastMsg.sender_id !== decoded?.user_id;
@@ -202,7 +207,7 @@ export default function ChatSidebar({ activeTab = "direct", onClose }: ChatSideb
                                         )}
                                     </div>
                                     <p className={`text-xs truncate mt-0.5 ${isUnread ? "text-gray-300 font-medium" : "text-slate-500"}`}>
-                                        {lastMsg?.content || "Bắt đầu cuộc trò chuyện..."}
+                                        {lastMsg?.content ? chatText(lastMsg.content) : tr("Bắt đầu cuộc trò chuyện...")}
                                     </p>
                                 </div>
                             </div>
@@ -216,14 +221,14 @@ export default function ChatSidebar({ activeTab = "direct", onClose }: ChatSideb
                                             onClick={(e) => { e.stopPropagation(); handleJoin(c.id); }}
                                             className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-purple-600/80 hover:bg-purple-600 border border-purple-500/50 rounded-lg text-white transition cursor-pointer"
                                         >
-                                            <LogIn className="w-3.5 h-3.5" /> Tham gia cuộc trò chuyện
+                                            <LogIn className="w-3.5 h-3.5" /> {tr("Tham gia cuộc trò chuyện")}
                                         </button>
                                     ) : (
                                         <button
                                             onClick={(e) => { e.stopPropagation(); handleLeave(c.id); }}
                                             className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-slate-700/80 hover:bg-slate-700 border border-slate-600/50 rounded-lg text-slate-300 transition"
                                         >
-                                            <LogOut className="w-3.5 h-3.5" /> Rời khỏi cuộc trò chuyện
+                                            <LogOut className="w-3.5 h-3.5" /> {tr("Rời khỏi cuộc trò chuyện")}
                                         </button>
                                     )}
                                 </div>

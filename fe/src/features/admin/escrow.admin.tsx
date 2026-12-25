@@ -1,7 +1,13 @@
 "use client";
 
+import { escrowNote } from "@/lib/ledgerDescription";
+import { apiError } from "@/lib/apiError";
+import { tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
+import LoadError from "@/components/LoadError";
+import { getToken } from "@/lib/session";
+import { API_BASE } from "@/lib/apiBase";
 import { useEffect, useState } from "react";
-import Cookies from "js-cookie";
 import { format } from "date-fns";
 import { vi } from "date-fns/locale";
 import { toast } from "sonner";
@@ -41,15 +47,16 @@ type EscrowDto = {
 
 type ModalType = "release" | "refund" | "extend" | null;
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 // Lấy token admin giống các trang admin khác
 const getAdminToken = () =>
-  Cookies.get("accessToken") || localStorage.getItem("accessToken") || "";
+  getToken();
 
 export default function EscrowAdminPage() {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
   const [items, setItems] = useState<EscrowDto[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
 
   const [modalType, setModalType] = useState<ModalType>(null);
   const [selected, setSelected] = useState<EscrowDto | null>(null);
@@ -62,15 +69,16 @@ export default function EscrowAdminPage() {
   const fetchData = async () => {
     try {
       setLoading(true);
+      setLoadError(null);
 
       const token = getAdminToken();
       if (!token) {
-        toast.error("Bạn chưa đăng nhập admin.");
+        toast.error(tr("Bạn chưa đăng nhập admin."));
         setItems([]);
         return;
       }
 
-      const res = await fetch(`${API_URL}/escrow/admin`, {
+      const res = await fetch(`${API_BASE}/escrow/admin`, {
         method: "GET",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -78,10 +86,10 @@ export default function EscrowAdminPage() {
       });
 
       if (!res.ok) {
-        let msg = "Không thể tải danh sách escrow";
+        let msg = tr("Không thể tải danh sách escrow");
         try {
           const data = await res.json();
-          if (data?.message) msg = data.message;
+          msg = apiError(data, msg);
         } catch {
           // ignore
         }
@@ -92,7 +100,7 @@ export default function EscrowAdminPage() {
       setItems(Array.isArray(data) ? data : []);
     } catch (err: any) {
       console.error(err);
-      toast.error(err?.message || "Không thể tải danh sách escrow");
+      setLoadError(err);
       setItems([]);
     } finally {
       setLoading(false);
@@ -122,31 +130,31 @@ export default function EscrowAdminPage() {
       case "HOLDING":
         return (
           <span className="inline-flex items-center rounded-full bg-amber-500/20 px-3 py-1 text-xs font-semibold text-amber-300">
-            Đang giam tiền
+            {tr("Đang giam tiền")}
           </span>
         );
       case "RELEASED":
         return (
           <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300">
-            Đã giải ngân
+            {tr("Đã giải ngân")}
           </span>
         );
       case "REFUNDED":
         return (
           <span className="inline-flex items-center rounded-full bg-sky-500/15 px-3 py-1 text-xs font-semibold text-sky-300">
-            Đã hoàn tiền
+            {tr("Đã hoàn tiền")}
           </span>
         );
       case "DISPUTED":
         return (
           <span className="inline-flex items-center rounded-full bg-red-500/20 px-3 py-1 text-xs font-semibold text-red-300">
-            Khiếu nại
+            {tr("Khiếu nại")}
           </span>
         );
       case "CANCELLED":
         return (
           <span className="inline-flex items-center rounded-full bg-slate-500/20 px-3 py-1 text-xs font-semibold text-slate-300">
-            Đã hủy
+            {tr("Đã hủy")}
           </span>
         );
       default:
@@ -183,22 +191,22 @@ export default function EscrowAdminPage() {
 
     const token = getAdminToken();
     if (!token) {
-      toast.error("Bạn chưa đăng nhập admin.");
+      toast.error(tr("Bạn chưa đăng nhập admin."));
       return;
     }
 
     try {
       setSubmitting(true);
 
-      let url = `${API_URL}/escrow/${selected.escrow_id}/release`;
+      let url = `${API_BASE}/escrow/${selected.escrow_id}/release`;
       const body: any = { note };
 
       if (modalType === "refund") {
-        url = `${API_URL}/escrow/${selected.escrow_id}/refund`;
+        url = `${API_BASE}/escrow/${selected.escrow_id}/refund`;
       }
 
       if (modalType === "extend") {
-        url = `${API_URL}/escrow/${selected.escrow_id}/extend`;
+        url = `${API_BASE}/escrow/${selected.escrow_id}/extend`;
         body.extraDays = extraDays;
       }
 
@@ -212,10 +220,10 @@ export default function EscrowAdminPage() {
       });
 
       if (!res.ok) {
-        let msg = "Thao tác escrow không thành công";
+        let msg = tr("Thao tác escrow không thành công");
         try {
           const data = await res.json();
-          if (data?.message) msg = data.message;
+          msg = apiError(data, msg);
         } catch {
           // ignore
         }
@@ -223,18 +231,18 @@ export default function EscrowAdminPage() {
       }
 
       if (modalType === "release") {
-        toast.success("Giải ngân cho seller thành công");
+        toast.success(tr("Giải ngân cho seller thành công"));
       } else if (modalType === "refund") {
-        toast.success("Hoàn tiền cho buyer thành công");
+        toast.success(tr("Hoàn tiền cho buyer thành công"));
       } else {
-        toast.success("Gia hạn thời gian giam thành công");
+        toast.success(tr("Gia hạn thời gian giam thành công"));
       }
 
       closeModal();
       fetchData();
     } catch (err: any) {
       console.error(err);
-      toast.error(err?.message || "Thao tác escrow không thành công");
+      toast.error(apiError(err, tr("Thao tác escrow không thành công")));
     } finally {
       setSubmitting(false);
     }
@@ -242,20 +250,20 @@ export default function EscrowAdminPage() {
 
   const modalTitle =
     modalType === "release"
-      ? "Giải ngân cho seller"
+      ? tr("Giải ngân cho seller")
       : modalType === "refund"
-      ? "Hoàn tiền cho buyer"
+      ? tr("Hoàn tiền cho buyer")
       : modalType === "extend"
-      ? "Gia hạn thời gian giam"
+      ? tr("Gia hạn thời gian giam")
       : "";
 
   const modalDescription =
     modalType === "release"
-      ? "Chuyển toàn bộ số tiền đang giam cho seller. Sau khi giải ngân sẽ không thể hoàn tiền lại cho buyer."
+      ? tr("Chuyển toàn bộ số tiền đang giam cho seller. Sau khi giải ngân sẽ không thể hoàn tiền lại cho buyer.")
       : modalType === "refund"
-      ? "Hoàn toàn bộ số tiền đang giam về ví của buyer. Sau khi hoàn tiền sẽ không thể giải ngân cho seller."
+      ? tr("Hoàn toàn bộ số tiền đang giam về ví của buyer. Sau khi hoàn tiền sẽ không thể giải ngân cho seller.")
       : modalType === "extend"
-      ? "Gia hạn thêm thời gian giam tiền. Trong thời gian này admin vẫn có thể giải ngân hoặc hoàn tiền."
+      ? tr("Gia hạn thêm thời gian giam tiền. Trong thời gian này admin vẫn có thể giải ngân hoặc hoàn tiền.")
       : "";
 
   // =================== RENDER ===================
@@ -264,21 +272,22 @@ export default function EscrowAdminPage() {
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-semibold text-white">
-          Tiền đang giam (Escrow)
+          {tr("Tiền đang giam (Escrow)")}
         </h2>
         <p className="mt-1 text-sm text-slate-300">
-          Admin giám sát tiền trung gian giữa buyer và seller, có thể giải
-          ngân hoặc hoàn tiền, gia hạn thời gian giam.
+          {tr("Admin giám sát tiền trung gian giữa buyer và seller, có thể giải ngân hoặc hoàn tiền, gia hạn thời gian giam.")}
         </p>
       </div>
 
       {loading && (
-        <p className="text-sm text-slate-400">Đang tải danh sách escrow...</p>
+        <p className="text-sm text-slate-400">{tr("Đang tải danh sách escrow...")}</p>
       )}
 
-      {!loading && items.length === 0 && (
+      {!loading && !!loadError && <LoadError error={loadError} onRetry={fetchData} />}
+
+      {!loading && !loadError && items.length === 0 && (
         <div className="rounded-lg border border-slate-700 bg-slate-900/60 px-4 py-3 text-sm text-slate-300">
-          Chưa có escrow nào.
+          {tr("Chưa có escrow nào.")}
         </div>
       )}
 
@@ -292,42 +301,42 @@ export default function EscrowAdminPage() {
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-sm font-semibold uppercase tracking-wide text-emerald-300">
-                  {e.dataset?.title || "Dataset"}
+                  {e.dataset?.title || tr("Dataset")}
                 </p>
                 {statusBadge(e.status)}
               </div>
 
               <p className="text-xs text-slate-300">
-                Buyer:{" "}
+                {tr("Buyer:")}{" "}
                 <span className="font-medium">
-                  {e.buyer.full_name || "Ẩn danh"}
+                  {e.buyer.full_name || tr("Ẩn danh")}
                 </span>{" "}
                 <span className="text-slate-400">({e.buyer.email})</span>
               </p>
               <p className="text-xs text-slate-300">
-                Seller:{" "}
+                {tr("Seller:")}{" "}
                 <span className="font-medium">
-                  {e.seller.full_name || "Seller"}
+                  {e.seller.full_name || tr("Seller")}
                 </span>{" "}
                 <span className="text-slate-400">({e.seller.email})</span>
               </p>
 
               <p className="text-xs text-slate-400">
-                Tạo lúc: {formatDateTime(e.created_at)} • Giải ngân dự kiến:{" "}
+                {tr("Tạo lúc:")} {formatDateTime(e.created_at)} {tr("• Giải ngân dự kiến:")}{" "}
                 {formatDateTime(e.release_at)}
               </p>
 
               {e.released_at && (
                 <p className="text-xs text-slate-400">
-                  Đã thực hiện lúc: {formatDateTime(e.released_at)}
+                  {tr("Đã thực hiện lúc:")} {formatDateTime(e.released_at)}
                 </p>
               )}
 
-              {e.release_note && <p className="text-xs text-slate-400">Ghi chú xử lý: {e.release_note}</p>}
-              {e.extend_note && <p className="text-xs text-slate-400">Ghi chú gia hạn: {e.extend_note}</p>}
+              {e.release_note && <p className="text-xs text-slate-400">{tr("Ghi chú xử lý:")} {escrowNote(e.release_note)}</p>}
+              {e.extend_note && <p className="text-xs text-slate-400">{tr("Ghi chú gia hạn:")} {escrowNote(e.extend_note)}</p>}
 
               <p className="text-[11px] text-slate-500">
-                Mã escrow: {e.escrow_id} • Mã đơn: {e.order_id}
+                {tr("Mã escrow:")} {e.escrow_id} {tr("• Mã đơn:")} {e.order_id}
               </p>
             </div>
 
@@ -343,7 +352,7 @@ export default function EscrowAdminPage() {
                   disabled={!canOperate(e)}
                   className="rounded-full bg-emerald-500/80 px-4 py-1.5 text-xs font-semibold text-slate-950 shadow hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-slate-600/60 disabled:text-slate-300"
                 >
-                  Giải ngân
+                  {tr("Giải ngân")}
                 </button>
 
                 <button
@@ -351,7 +360,7 @@ export default function EscrowAdminPage() {
                   disabled={!canOperate(e)}
                   className="rounded-full bg-sky-500/80 px-4 py-1.5 text-xs font-semibold text-slate-950 shadow hover:bg-sky-400 disabled:cursor-not-allowed disabled:bg-slate-600/60 disabled:text-slate-300"
                 >
-                  Hoàn tiền buyer
+                  {tr("Hoàn tiền buyer")}
                 </button>
 
                 <button
@@ -359,7 +368,7 @@ export default function EscrowAdminPage() {
                   disabled={!canOperate(e)}
                   className="rounded-full bg-amber-500/80 px-4 py-1.5 text-xs font-semibold text-slate-950 shadow hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-slate-600/60 disabled:text-slate-300"
                 >
-                  Gia hạn giam
+                  {tr("Gia hạn giam")}
                 </button>
               </div>
             </div>
@@ -376,25 +385,25 @@ export default function EscrowAdminPage() {
 
             <div className="mt-4 space-y-2 rounded-xl bg-slate-900/80 p-3 text-xs text-slate-300">
               <p className="font-medium text-emerald-300">
-                {selected.dataset?.title || "Dataset"}
+                {selected.dataset?.title || tr("Dataset")}
               </p>
               <p>
-                Số tiền:{" "}
+                {tr("Số tiền:")}{" "}
                 <span className="font-semibold text-emerald-300">
                   {formatMoney(selected.amount)}
                 </span>
               </p>
               <p>
-                Buyer:{" "}
+                {tr("Buyer:")}{" "}
                 <span className="font-semibold">
-                  {selected.buyer.full_name || "Ẩn danh"}
+                  {selected.buyer.full_name || tr("Ẩn danh")}
                 </span>{" "}
                 ({selected.buyer.email})
               </p>
               <p>
-                Seller:{" "}
+                {tr("Seller:")}{" "}
                 <span className="font-semibold">
-                  {selected.seller.full_name || "Seller"}
+                  {selected.seller.full_name || tr("Seller")}
                 </span>{" "}
                 ({selected.seller.email})
               </p>
@@ -403,7 +412,7 @@ export default function EscrowAdminPage() {
             {modalType === "extend" && (
               <div className="mt-4 space-y-1">
                 <label className="text-xs font-medium text-slate-200">
-                  Số ngày muốn gia hạn thêm
+                  {tr("Số ngày muốn gia hạn thêm")}
                 </label>
                 <input
                   type="number"
@@ -416,22 +425,21 @@ export default function EscrowAdminPage() {
                   className="w-24 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-sm text-slate-100 outline-none focus:border-emerald-400"
                 />
                 <p className="text-[11px] text-slate-400">
-                  Hệ thống sẽ cộng thêm số ngày này vào ngày giải ngân dự kiến
-                  hiện tại.
+                  {tr("Hệ thống sẽ cộng thêm số ngày này vào ngày giải ngân dự kiến hiện tại.")}
                 </p>
               </div>
             )}
 
             <div className="mt-4 space-y-1">
               <label className="text-xs font-medium text-slate-200">
-                Ghi chú (tuỳ chọn, sẽ lưu vào log)
+                {tr("Ghi chú (tuỳ chọn, sẽ lưu vào log)")}
               </label>
               <textarea
                 rows={3}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none focus:border-emerald-400"
-                placeholder="Ví dụ: Người mua xác nhận đã nhận được dataset..."
+                placeholder={tr("Ví dụ: Người mua xác nhận đã nhận được dataset...")}
               />
             </div>
 
@@ -442,7 +450,7 @@ export default function EscrowAdminPage() {
                 disabled={submitting}
                 className="rounded-full border border-slate-600 px-4 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Hủy
+                {tr("Hủy")}
               </button>
               <button
                 type="button"
@@ -450,7 +458,7 @@ export default function EscrowAdminPage() {
                 disabled={submitting}
                 className="rounded-full bg-emerald-500 px-5 py-1.5 text-xs font-semibold text-slate-950 shadow hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-70"
               >
-                {submitting ? "Đang xử lý..." : "Xác nhận"}
+                {submitting ? tr("Đang xử lý...") : tr("Xác nhận")}
               </button>
             </div>
           </div>

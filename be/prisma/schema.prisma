@@ -364,3 +364,14 @@ enum SellerAction {
   COMPENSATED
   REQUEST_REFUND
 }
+
+// Tin nhắn từ form liên hệ và đăng ký nhận tin ở chân trang
+model ContactMessage {
+  id         String   @id @default(uuid())
+  kind       String   @default("contact") // contact | newsletter
+  name       String   @default("")
+  email      String
+  message    String   @default("")
+  handled    Boolean  @default(false)
+  created_at DateTime @default(now())
+}

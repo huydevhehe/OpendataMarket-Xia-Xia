@@ -1,29 +1,11 @@
-// src/services/auth.ts  (FIXED ✔)
 import api from '@/lib/axios';
+import { clearSession, saveSession } from '@/lib/session';
 import { LoginInput, RegisterInput, LoginResponse, RegisterResponse } from '@/types/index';
-
-// Hàm set cookie an toàn
-const setCookie = (name: string, value: string, days = 7) => {
-    const expires = new Date(Date.now() + days * 86400000).toUTCString();
-    document.cookie = `${name}=${value}; expires=${expires}; path=/; SameSite=Lax`;
-};
 
 // Login function
 export const login = async (data: LoginInput): Promise<LoginResponse> => {
     const res = await api.post<LoginResponse>('/login', data);
-    const token = res.data.token;
-
-    if (token) {
-        // Lưu localStorage
-        localStorage.setItem('accessToken', token);
-
-        // Lưu cookie để BE verify
-        setCookie('accessToken', token);
-
-        // Gắn Authorization header cho axios
-        api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-    }
-
+    if (res.data.token) saveSession(res.data.token);
     return res.data;
 };
 
@@ -35,11 +17,6 @@ export const register = async (data: RegisterInput): Promise<RegisterResponse> =
 
 // Logout function
 export const logout = () => {
-    localStorage.removeItem('accessToken');
-
-    // Xoá cookie token
-    document.cookie = "accessToken=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
-
-    delete api.defaults.headers.common['Authorization'];
+    clearSession();
     return Promise.resolve();
 };

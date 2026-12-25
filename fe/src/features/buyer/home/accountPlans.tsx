@@ -1,5 +1,7 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
+import { getToken } from "@/lib/session";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -98,7 +100,7 @@ export default function AccountPlans() {
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      setIsLoggedIn(!!localStorage.getItem("accessToken"));
+      setIsLoggedIn(!!getToken());
     }
   }, []);
 
@@ -116,12 +118,12 @@ export default function AccountPlans() {
 
   const handleBuyerClick = () => {
     if (!isLoggedIn) return router.push("/register");
-    toast.info("Bạn đã có tài khoản rồi.");
+    toast.info(tr("Bạn đã có tài khoản rồi."));
   };
 
   const handleSellerClick = () => {
     if (!isLoggedIn) {
-      return toast.error("Bạn cần đăng nhập trước.");
+      return toast.error(tr("Bạn cần đăng nhập trước."));
     }
     router.push("/seller/register");
   };
@@ -202,13 +204,13 @@ export default function AccountPlans() {
                   <div className="mb-4 flex justify-between items-center">
                     {isSel && (
                       <span className="inline-flex px-3 py-1 rounded-full bg-purple-500/15 border border-purple-400/60 text-xs font-semibold text-purple-100">
-                        Đang chọn
+                        {tr("Đang chọn")}
                       </span>
                     )}
 
                     {!isSel && plan.id === "seller" && (
                       <span className="inline-flex px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-400/60 text-xs font-semibold text-emerald-200">
-                        Phổ biến nhất
+                        {tr("Phổ biến nhất")}
                       </span>
                     )}
                   </div>

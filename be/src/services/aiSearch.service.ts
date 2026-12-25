@@ -1,142 +1,11 @@
 // be/src/services/aiSearch.service.ts
-import { PrismaClient } from "@prisma/client";
-
 import prisma from "../utils/prisma";
+import { extractKeywords } from "./searchKeywords";
 
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
 const APP_DOMAIN = process.env.APP_DOMAIN || "http://localhost:3000";
 const APP_TITLE =
   process.env.APP_TITLE || "OpenDataMarket AI Dataset Helper";
-
-/**
- * Stopwords: các từ chung chung, bỏ đi khi tách từ khóa.
- */
-const STOPWORDS = [
-  "data",
-  "dataset",
-  "dữ",
-  "liệu",
-  "bộ",
-  "ai",
-  "ml",
-  "model",
-  "project",
-  "tôi",
-  "mình",
-  "em",
-  "anh",
-  "chị",
-  "ông",
-  "bà",
-  "con",
-  "thằng",
-  "mày",
-  "tao",
-  "cho",
-  "với",
-  "của",
-  "được",
-  "không",
-  "có",
-  "nè",
-  "đấy",
-  "đó",
-  "này",
-  "kia",
-  "nào",
-  "gì",
-  "đâu",
-  "đang",
-  "làm",
-  "về",
-  "cần",
-  "muốn",
-  "tìm",
-  "xem",
-  "hộ",
-  "giúp",
-  "the",
-  "a",
-  "an",
-  "of",
-  "for",
-  "about",
-  "my",
-  "your",
-  "our",
-  "this",
-  "that",
-  "giá",
-  "trên",
-  "dưới",
-  "khoảng",
-  "tầm",
-  "từ",
-  "đến",
-  "tới",
-  "hơn",
-  "ít",
-  "nhiều",
-  "mức",
-  "vnd",
-  "vnđ",
-  "k",
-  "ngàn",
-  "nghìn",
-  "rẻ",
-  "mắc",
-  "đắt",
-  "nhất",
-  "bán",
-  "chạy",
-  "資料",
-  "數據",
-  "資料集",
-  "數據集",
-  "我想",
-  "我要",
-  "請問",
-  "請幫",
-  "幫我",
-  "搜尋",
-  "查詢",
-  "找",
-  "看",
-  "價格",
-  "元",
-  "塊",
-  "錢",
-  "台幣",
-  "新台幣",
-  "nt$",
-  "twd",
-  "以下",
-  "以上",
-  "之間",
-  "推薦",
-  "便宜",
-  "最新",
-];
-
-/**
- * Từ đồng nghĩa Anh ↔ Trung (繁體) ↔ Việt cơ bản để đảm bảo search được
- */
-const SYNONYM_MAP: Record<string, string[]> = {
-  fruit: ["水果", "trái cây", "hoa quả", "trái"],
-  fruits: ["水果", "trái cây", "hoa quả", "trái"],
-  vegetable: ["蔬菜", "rau củ", "rau", "thực vật"],
-  vegetables: ["蔬菜", "rau củ", "rau", "thực vật"],
-  mango: ["芒果", "xoài", "trái xoài"],
-  apple: ["蘋果", "táo", "trái táo"],
-  orange: ["柳丁", "橘子", "cam", "trái cam"],
-  banana: ["香蕉", "chuối", "trái chuối"],
-  dragon: ["火龍果", "thanh long"],
-  dragonfruit: ["火龍果", "thanh long"],
-  finance: ["金融", "財經", "股票", "tai chinh"],
-  medical: ["醫療", "健保", "醫學", "y te"],
-  weather: ["氣象", "天氣", "降雨", "thoi tiet"],
-  traffic: ["交通", "車流", "捷運", "giao thong"],
-};
 
 /**
  * Thông tin ràng buộc giá tiền trích từ câu hỏi (NT$ - TWD).
@@ -146,146 +15,93 @@ type PriceConstraint = {
   maxPrice?: number; // NT$
 };
 
+const datasetInclude = {
+  seller: { select: { user_id: true, full_name: true } },
+  category: true,
+  tags: true,
+  reviews: true,
+  _count: { select: { orders: { where: { status: "completed" as const } } } },
+};
+
+const isVietnamese = (text: string) => /[ăâđêôơưàáạảãầấậẩẫằắặẳẵèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i.test(text);
+
 /**
- * Hàm chính: nhận query từ FE, nhờ AI chuẩn hóa từ khóa + trích giá,
- * rồi tìm dataset trong DB, có fallback khi không match đúng giá.
+ * Hàm chính: tách chủ đề + mức giá từ câu hỏi (có khoá AI thì nhờ AI mở rộng từ khoá),
+ * rồi tìm dataset trong DB. Không có đúng mức giá thì gợi ý cùng chủ đề và nói rõ điều đó.
  */
-export const searchByQuery = async (rawQuery: string) => {
+export const searchByQuery = async (rawQuery: string, locale?: string) => {
   const query = (rawQuery || "").trim();
+  const vi = isVietnamese(query) || (locale === "vi" && !/[\u3400-\u9fff]/.test(query));
+  const say = (viText: string, zhText: string) => (vi ? viText : zhText);
 
   if (!query) {
     return {
-      reply:
-        "Bạn hãy mô tả bài toán hoặc loại dataset bạn cần, ví dụ: 'AI nhận diện trái cây từ ảnh'.",
+      reply: say(
+        "Bạn hãy mô tả bài toán hoặc loại dataset bạn cần, ví dụ: 'dữ liệu du lịch dưới 500'.",
+        "請描述您需要的資料集類型，例如：「500 元以下旅遊資料」。",
+      ),
       datasets: [],
     };
   }
 
-  // ===== 0. Phát hiện ý định sắp xếp theo giá (rẻ nhất / mắc nhất) =====
   const q = query.toLowerCase();
-  const wantCheapest = q.includes("rẻ nhất") || q.includes("giá rẻ") || q.includes("rẻ tiền") || q.includes("cheapest") || q.includes("lowest price");
-  const wantMostExpensive = q.includes("mắc nhất") || q.includes("đắt nhất") || q.includes("giá cao") || q.includes("expensive") || q.includes("highest price");
+  const keywords = await expandKeywordsWithAI(query, extractKeywords(query));
+  const has = (...words: string[]) => words.some((w) => q.includes(w));
+  const wantCheapest = has("rẻ nhất", "giá rẻ", "rẻ tiền", "cheapest", "lowest price", "最便宜", "便宜");
+  const wantMostExpensive = has("mắc nhất", "đắt nhất", "giá cao", "expensive", "highest price", "最貴");
 
   if (wantCheapest || wantMostExpensive) {
-    const sortOrder = wantCheapest ? "asc" : "desc";
-    const sortedDatasets = await prisma.dataset.findMany({
-      where: { is_active: true },
-      include: {
-        seller: { select: { user_id: true, full_name: true } },
-        category: true,
-        tags: true,
-        reviews: true,
-      },
-      orderBy: { price_vnd: sortOrder },
+    const datasets = await prisma.dataset.findMany({
+      where: { is_active: true, ...(keywords.length ? matchKeywords(keywords) : {}) },
+      include: datasetInclude,
+      orderBy: { price_vnd: wantCheapest ? "asc" : "desc" },
       take: 9,
     });
-    const label = wantCheapest ? "rẻ nhất" : "mắc nhất";
-    return {
-      reply: `Đây là các dataset có giá ${label} hiện có trên sàn, bạn xem thử nhé!`,
-      datasets: sortedDatasets,
-    };
+    if (datasets.length) {
+      return {
+        reply: say(
+          `Đây là các dataset ${wantCheapest ? "rẻ nhất" : "đắt nhất"} phù hợp với yêu cầu của bạn.`,
+          `為您列出符合需求且價格${wantCheapest ? "最低" : "最高"}的資料集。`,
+        ),
+        datasets,
+      };
+    }
   }
 
-  // ===== 1. Tách thông tin ràng buộc giá từ câu hỏi =====
   const priceConstraint = extractPriceConstraint(query);
+  const hasPrice = !!(priceConstraint.minPrice || priceConstraint.maxPrice);
 
-  // ===== 2. Tách từ khóa thô từ câu người dùng =====
-  const baseWords = extractBaseWords(query);
-
-  // ===== 2. Nhờ AI chuẩn hóa / mở rộng từ khóa (đa ngôn ngữ, ngữ nghĩa) =====
-  const aiKeywords = await expandKeywordsWithAI(query, baseWords);
-
-  // ===== 3. Gộp baseWords + aiKeywords + synonyms (Anh ↔ Việt) =====
-  let allKeywordsSet = new Set<string>();
-
-  // Regex: bỏ từ chỉ là số hoặc số kèm đơn vị (20k, 50000, 30ngàn, 15nghìn...)
-  const PRICE_PATTERN = /^\d+(k|ngàn|nghìn|000)?$/i;
-
-  const pushKeyword = (kw: string) => {
-    const k = kw.trim();
-    if (!k) return;
-    if (STOPWORDS.includes(k.toLowerCase())) return;
-    if (PRICE_PATTERN.test(k)) return; // bỏ qua token giá tiền
-    allKeywordsSet.add(k);
-    // thêm synonyms nếu có
-    const syns = SYNONYM_MAP[k.toLowerCase()];
-    if (syns) {
-      for (const s of syns) {
-        if (s && !STOPWORDS.includes(s.toLowerCase())) {
-          allKeywordsSet.add(s);
-        }
-      }
-    }
-  };
-
-  baseWords.forEach(pushKeyword);
-  aiKeywords.forEach(pushKeyword);
-
-  const allKeywords = Array.from(allKeywordsSet);
-  console.log("--- AI Search Keywords ---", allKeywords);
-  console.log("--- Price Constraint ---", priceConstraint);
-
-  // Nếu sau tất cả mà không còn keyword cụ thể VÀ không có giá -> câu hỏi quá chung chung
-  if (!allKeywords.length && !priceConstraint.minPrice && !priceConstraint.maxPrice) {
+  if (!keywords.length && !hasPrice) {
     return {
-      reply:
-        "Từ khóa bạn nhập hơi chung chung (ví dụ chỉ có 'data' hoặc 'dataset'). " +
-        "Bạn thử mô tả rõ hơn loại dữ liệu hoặc bài toán AI bạn cần nhé, ví dụ: 'data trái cây', 'data máy móc', 'AI nhận diện ảnh y tế'…",
+      reply: say(
+        "Từ khóa bạn nhập hơi chung chung. Bạn thử nói rõ chủ đề cần tìm, ví dụ: 'du lịch', 'dân số', 'thời tiết'.",
+        "您輸入的關鍵字較籠統，請說明想找的主題，例如：「旅遊」、「人口」、「氣象」。",
+      ),
       datasets: [],
     };
   }
 
-  // ===== 4. Trích thông tin ràng buộc giá từ câu hỏi =====
-
-
-  // ===== 5. Tìm dataset trong DB với từ khóa + giá (nếu có) =====
-  let datasets = await findDatasetsByKeywords(allKeywords, priceConstraint);
+  let datasets = await findDatasetsByKeywords(keywords, priceConstraint);
   let relaxedByPrice = false;
-
-  // Nếu có ràng buộc giá nhưng không tìm được gì:
-  // -> relax giá (bỏ filter giá, chỉ giữ từ khóa) và gợi ý cho user.
-  if (!datasets.length && (priceConstraint.minPrice || priceConstraint.maxPrice)) {
-    datasets = await findDatasetsByKeywords(allKeywords, null);
-    if (datasets.length) {
-      relaxedByPrice = true;
-    }
+  // Đúng chủ đề nhưng không có mức giá đó: bỏ điều kiện giá và nói rõ cho người dùng
+  if (!datasets.length && hasPrice && keywords.length) {
+    datasets = await findDatasetsByKeywords(keywords, null);
+    relaxedByPrice = datasets.length > 0;
   }
 
-  // ===== 6. Không có dataset phù hợp nào hết =====
   if (!datasets.length) {
     return {
-      reply:
-        "Rất tiếc, dataset đúng nhu cầu của bạn hiện chưa có trong hệ thống. " +
-        "Mình có thể gợi ý các loại dataset khác gần giống, nếu cần bạn hãy mô tả thêm giúp mình nhé.",
+      reply: say(
+        "Rất tiếc, hiện chưa có dataset đúng với yêu cầu của bạn. Bạn thử đổi từ khóa hoặc mức giá nhé.",
+        "很抱歉，目前沒有符合您需求的資料集，請嘗試更換關鍵字或價格範圍。",
+      ),
       datasets: [],
     };
   }
 
-  // ===== 7. Có dataset → gọi OpenRouter viết câu gợi ý ngắn =====
-  const reply = await buildAiReply(
-    query,
-    allKeywords,
-    datasets,
-    priceConstraint,
-    relaxedByPrice
-  );
-
-  return {
-    reply,
-    datasets,
-  };
+  const reply = await buildAiReply(query, keywords, datasets, priceConstraint, relaxedByPrice, vi);
+  return { reply, datasets };
 };
-
-/**
- * Tách các từ khoá cơ bản từ câu query, bỏ stopwords.
- * Ví dụ: "tôi đang làm về data thanh long" -> ["thanh", "long"]
- */
-function extractBaseWords(query: string): string[] {
-  return query
-    .toLowerCase()
-    .split(/[^a-zA-Z0-9À-ỹ]+/u)
-    .filter((w) => w.length > 2 && !STOPWORDS.includes(w));
-}
 
 /**
  * Gọi OpenRouter để:
@@ -358,7 +174,7 @@ async function expandKeywordsWithAI(
       const aiKeywords: string[] = Array.isArray(parsed.keywords)
         ? parsed.keywords
         : [];
-      return aiKeywords.map((k) => k.trim()).filter(Boolean);
+      return [...new Set([...baseWords, ...aiKeywords.map((k) => String(k).trim()).filter(Boolean)])];
     } catch (err) {
       console.error("expandKeywordsWithAI JSON parse error:", err, content);
       return baseWords;
@@ -440,77 +256,42 @@ function extractPriceConstraint(query: string): PriceConstraint {
   return constraint;
 }
 
-/**
- * Tìm dataset trong DB bằng danh sách từ khóa đã chuẩn hóa + ràng buộc giá (nếu có).
- */
-async function findDatasetsByKeywords(
-  keywords: string[],
-  priceConstraint: PriceConstraint | null
-) {
-  // Nếu không có từ khóa nhưng có giá, ta chỉ lọc theo giá
-  if (!keywords.length) {
-    const where: any = { is_active: true };
-    if (priceConstraint && (priceConstraint.minPrice || priceConstraint.maxPrice)) {
-      where.price_vnd = {};
-      if (priceConstraint.minPrice) where.price_vnd.gte = priceConstraint.minPrice;
-      if (priceConstraint.maxPrice) where.price_vnd.lte = priceConstraint.maxPrice;
-    }
-    return prisma.dataset.findMany({
-      where,
-      include: {
-        seller: { select: { user_id: true, full_name: true } },
-        category: true,
-        tags: true,
-        reviews: true,
-      },
-      orderBy: { created_at: "desc" },
-      take: 30,
-    });
-  }
+const matchKeywords = (keywords: string[]) => ({
+  OR: keywords.flatMap((w) => {
+    const contains = { contains: w, mode: "insensitive" as const };
+    return [
+      { title: contains },
+      { description: contains },
+      { tags: { some: { name: contains } } },
+      { category: { name: contains } },
+    ];
+  }),
+});
 
-  // Sử dụng OR để nới lỏng tìm kiếm, giúp dễ ra kết quả gợi ý hơn.
-  // Chỉ cần khớp 1 trong các từ khóa là có thể hiện dataset.
-  const orConditions = keywords.map((w) => ({
-    OR: [
-      { title: { contains: w, mode: "insensitive" as const } },
-      { description: { contains: w, mode: "insensitive" as const } },
-      {
-        tags: {
-          some: { name: { contains: w, mode: "insensitive" as const } },
-        },
-      },
-    ],
-  }));
-
-  const where: any = {
-    is_active: true,
-    OR: orConditions,
-  };
-
-  // Thêm filter giá nếu có
-  if (priceConstraint && (priceConstraint.minPrice || priceConstraint.maxPrice)) {
-    where.price_vnd = {};
-    if (priceConstraint.minPrice) {
-      where.price_vnd.gte = priceConstraint.minPrice;
-    }
-    if (priceConstraint.maxPrice) {
-      where.price_vnd.lte = priceConstraint.maxPrice;
-    }
-  }
-
+/** Tìm dataset khớp chủ đề và nằm trong khoảng giá; khớp nhiều từ khoá hơn thì xếp trước. */
+async function findDatasetsByKeywords(keywords: string[], price: PriceConstraint | null) {
   const datasets = await prisma.dataset.findMany({
-    where,
-    include: {
-      seller: { select: { user_id: true, full_name: true } },
-      category: true,
-      tags: true,
-      reviews: true,
+    where: {
+      is_active: true,
+      ...(keywords.length ? matchKeywords(keywords) : {}),
+      ...(price?.minPrice || price?.maxPrice
+        ? {
+            price_vnd: {
+              ...(price.minPrice ? { gte: price.minPrice } : {}),
+              ...(price.maxPrice ? { lte: price.maxPrice } : {}),
+            },
+          }
+        : {}),
     },
+    include: datasetInclude,
     orderBy: { created_at: "desc" },
     take: 30,
   });
-
-  return datasets;
+  const score = (d: (typeof datasets)[number]) => {
+    const text = [d.title, d.description, d.category?.name, ...d.tags.map((t) => t.name)].join(" ").toLowerCase();
+    return keywords.filter((w) => text.includes(w.toLowerCase())).length;
+  };
+  return datasets.sort((a, b) => score(b) - score(a));
 }
 
 /**
@@ -522,12 +303,11 @@ async function buildAiReply(
   keywords: string[],
   datasets: any[],
   priceConstraint: PriceConstraint,
-  relaxedByPrice: boolean
+  relaxedByPrice: boolean,
+  isVN: boolean
 ): Promise<string> {
-  const isVN = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(originalQuery);
-
   if (!OPENROUTER_API_KEY) {
-    if (relaxedByPrice && priceConstraint.maxPrice) {
+    if (relaxedByPrice) {
       return isVN
         ? "Không tìm thấy dataset đúng mức giá bạn yêu cầu, nhưng đây là một số bộ dữ liệu gần nhất về chủ đề này (giá tính theo NT$)."
         : "未找到完全符合您預算條件的資料集，為您推薦以下主題最相關的優質資料集供參考。";
@@ -612,7 +392,7 @@ async function buildAiReply(
 
   if (!resp.ok) {
     console.error("buildAiReply error status:", resp.status);
-    if (relaxedByPrice && priceConstraint.maxPrice) {
+    if (relaxedByPrice) {
       return isVN
         ? "Không tìm thấy dataset đúng tiêu chí giá bạn đặt ra, nhưng đây là một số bộ dữ liệu gần nhất về chủ đề này."
         : "未找到完全符合預算的資料集，已為您推薦主題最相關之資料集。";

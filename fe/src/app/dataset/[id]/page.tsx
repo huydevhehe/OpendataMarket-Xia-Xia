@@ -1,11 +1,14 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";   // ⭐ THÊM
 import { useDatasetById } from "@/hooks/dataset/useDataset";
 import Background from "@/components/background";
 import Footer from "@/components/footer";
 import Navbar from "@/components/navBar";
+import LoadError from "@/components/LoadError";
 
 import HeroSection from "../components/HeroSection";
 import DatasetOverview from "../components/DatasetOverview";
@@ -17,13 +20,14 @@ import DatasetPreviewSection from "../components/DatasetPreviewSection";
 import ReviewModal from "@/components/review/ReviewModal";       // ⭐ THÊM
 
 function DatasetDetailContent() {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
     const { id } = useParams();
     const searchParams = useSearchParams();                     // ⭐ THÊM
 
     const autoReview = searchParams.get("review");              // ⭐ THÊM
     const orderIdAuto = searchParams.get("order_id");           // ⭐ THÊM
 
-    const { data: dataset, isLoading, error } = useDatasetById(id as string);
+    const { data: dataset, isLoading, error, refetch } = useDatasetById(id as string);
 
     const sidebarRef = useRef<HTMLDivElement>(null);
     const contentRef = useRef<HTMLDivElement>(null);
@@ -61,12 +65,13 @@ function DatasetDetailContent() {
         return () => window.removeEventListener("scroll", handleScroll);
     }, []);
 
+    // Máy chủ luôn vẽ tiếng Trung; phần trong Suspense khớp HTML sau khi đã đổi sang tiếng Việt nên bỏ qua khác biệt chữ
     if (isLoading)
-        return <div className="text-center py-20 text-gray-400">Đang tải dữ liệu...</div>;
+        return <div suppressHydrationWarning className="text-center py-20 text-gray-400">{tr("Đang tải dữ liệu...")}</div>;
     if (error)
-        return <div className="text-center py-20 text-red-400">Lỗi tải dữ liệu</div>;
+        return <LoadError error={error} onRetry={refetch} />;
     if (!dataset)
-        return <div className="text-center py-20 text-yellow-400">Không tìm thấy dataset</div>;
+        return <div className="text-center py-20 text-yellow-400">{tr("Không tìm thấy dataset")}</div>;
 
     return (
         <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 text-white overflow-x-hidden">
@@ -123,8 +128,9 @@ function DatasetDetailContent() {
 }
 
 export default function DatasetDetailPage() {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
     return (
-        <Suspense fallback={<div className="text-center py-20 text-gray-400">Đang tải trang...</div>}>
+        <Suspense fallback={<div className="text-center py-20 text-gray-400">{tr("Đang tải trang...")}</div>}>
             <DatasetDetailContent />
         </Suspense>
     );

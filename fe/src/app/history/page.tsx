@@ -1,5 +1,9 @@
 "use client";
 
+import { dateLocale, tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
+import { getToken } from "@/lib/session";
+import { API_BASE } from "@/lib/apiBase";
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { useRouter } from "next/navigation";
@@ -18,7 +22,10 @@ import {
 } from "lucide-react";
 import Swal from "sweetalert2";
 import { apiError } from "@/lib/apiError";
-import { getDatasetDownloadUrl } from "@/lib/datasetDownloadUrl";
+import LoadError from "@/components/LoadError";
+import { complaintStatusLabel, orderStatusLabel, paymentMethodLabel } from "@/lib/labels";
+import { startDownload } from "@/lib/startDownload";
+import { useSubmitLock } from "@/hooks/useSubmitLock";
 
 type OrderStatus = "pending" | "completed" | "cancelled" | string;
 
@@ -44,11 +51,13 @@ interface OrderItem {
 }
 
 export default function HistoryPage() {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
   const router = useRouter();
   const [orders, setOrders] = useState<OrderItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const lock = useSubmitLock();
 
   // ==========================
   // STATE KHIẾU NẠI
@@ -58,26 +67,22 @@ export default function HistoryPage() {
   const [reason, setReason] = useState("");
   const [phone, setPhone] = useState("");
 
-  useEffect(() => {
     const fetchOrders = async () => {
       try {
         setLoading(true);
         setError(null);
+        setLoadError(null);
 
         const token =
-          typeof window !== "undefined"
-            ? localStorage.getItem("accessToken")
-            : null;
+          getToken();
 
         if (!token) {
-          setError("Bạn cần đăng nhập để xem lịch sử giao dịch.");
+          setError(tr("Bạn cần đăng nhập để xem lịch sử giao dịch."));
           setLoading(false);
           return;
         }
 
-        setAccessToken(token);
-
-        const res = await axios.get<OrderItem[]>("http://localhost:3001/order", {
+        const res = await axios.get<OrderItem[]>(`${API_BASE}/order`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },
@@ -87,12 +92,13 @@ export default function HistoryPage() {
         setOrders(data);
       } catch (err) {
         console.error("FETCH ORDERS ERROR:", err);
-        setError("Không thể tải lịch sử giao dịch. Vui lòng thử lại sau.");
+        setLoadError(err);
       } finally {
         setLoading(false);
       }
     };
 
+  useEffect(() => {
     fetchOrders();
   }, []);
 
@@ -101,15 +107,15 @@ export default function HistoryPage() {
     if (!selectedOrder) return;
 
     if (!reason || !phone) {
-      alert("Vui lòng nhập đầy đủ lý do và số điện thoại.");
+      alert(tr("Vui lòng nhập đầy đủ lý do và số điện thoại."));
       return;
     }
 
     try {
-      const token = localStorage.getItem("accessToken");
+      const token = getToken();
 
       const res = await axios.post(
-        "http://localhost:3001/api/complaints",
+        `${API_BASE}/api/complaints`,
         {
           order_id: selectedOrder.order_id,
           reason,
@@ -123,8 +129,8 @@ export default function HistoryPage() {
       );
 
       Swal.fire({
-  title: "Gửi khiếu nại thành công!",
-  text: "Seller và admin sẽ xem xét khiếu nại của bạn.",
+  title: tr("Gửi khiếu nại thành công!"),
+  text: tr("Người bán và admin sẽ xem xét khiếu nại của bạn."),
   icon: "success",
   confirmButtonText: "OK"
 });
@@ -140,20 +146,20 @@ export default function HistoryPage() {
     } catch (err: any) {
       console.error(err);
       Swal.fire({
-  title: "Lỗi!",
-  text: apiError(err, "Gửi khiếu nại thất bại."),
+  title: tr("Lỗi!"),
+  text: apiError(err, tr("Gửi khiếu nại thất bại.")),
   icon: "error",
-  confirmButtonText: "Đóng"
+  confirmButtonText: tr("Đóng")
 });
 
     }
   };
 
   const formatMoney = (v: number) =>
-    v.toLocaleString("vi-VN", { maximumFractionDigits: 0 }) + " VND";
+    `NT$ ${v.toLocaleString("zh-TW", { maximumFractionDigits: 0 })} 元`;
 
   const formatDateTime = (iso: string) =>
-    iso ? new Date(iso).toLocaleString("vi-VN") : "";
+    iso ? new Date(iso).toLocaleString(dateLocale()) : "";
 
   return (
     <div className="min-h-screen bg-[#020617] text-white overflow-x-hidden">
@@ -164,13 +170,13 @@ export default function HistoryPage() {
         <div className="flex items-center gap-3 mb-8">
           <ShoppingCart className="w-7 h-7 text-teal-300" />
           <h1 className="text-3xl md:text-4xl font-bold text-teal-300">
-            Lịch sử giao dịch
+            {tr("Lịch sử giao dịch")}
           </h1>
         </div>
 
         {loading && (
           <div className="text-center text-gray-300 py-8">
-            Đang tải dữ liệu...
+            {tr("Đang tải dữ liệu...")}
           </div>
         )}
 
@@ -178,9 +184,11 @@ export default function HistoryPage() {
           <div className="text-center text-red-400 py-8">{error}</div>
         )}
 
-        {!loading && !error && orders.length === 0 && (
+        {!loading && !!loadError && <LoadError error={loadError} onRetry={fetchOrders} />}
+
+        {!loading && !error && !loadError && orders.length === 0 && (
           <div className="text-center text-gray-300 py-8">
-            Bạn chưa có giao dịch nào.
+            {tr("Bạn chưa có giao dịch nào.")}
           </div>
         )}
 
@@ -193,10 +201,10 @@ export default function HistoryPage() {
               <div className="flex items-center justify-between gap-4 mb-4">
                 <div>
                   <p className="text-xs uppercase tracking-[0.24em] text-teal-400/80">
-                    Dataset
+                    {tr("Dataset")}
                   </p>
                   <h2 className="mt-1 text-lg font-semibold text-teal-200">
-                    {order.dataset?.title || "Dataset không tên"}
+                    {order.dataset?.title || tr("Dataset không tên")}
                   </h2>
                 </div>
 
@@ -210,7 +218,7 @@ export default function HistoryPage() {
                       : "bg-amber-500/20 text-amber-300 border border-amber-500/40"
                   }`}
                 >
-                  {order.status}
+                  {orderStatusLabel(order.status)}
                 </span>
               </div>
 
@@ -220,7 +228,7 @@ export default function HistoryPage() {
                     💰
                   </span>
                   <span>
-                    <span className="font-medium">Tổng tiền:</span>{" "}
+                    <span className="font-medium">{tr("Tổng tiền:")}</span>{" "}
                     {formatMoney(order.total_amount)}
                   </span>
                 </div>
@@ -228,7 +236,7 @@ export default function HistoryPage() {
                 <div className="flex items-center gap-2">
                   <CalendarDays className="w-4 h-4 text-sky-300" />
                   <span>
-                    <span className="font-medium">Ngày đặt:</span>{" "}
+                    <span className="font-medium">{tr("Ngày đặt:")}</span>{" "}
                     {formatDateTime(order.created_at)}
                   </span>
                 </div>
@@ -236,15 +244,15 @@ export default function HistoryPage() {
                 <div className="flex items-center gap-2">
                   <CreditCard className="w-4 h-4 text-purple-300" />
                   <span>
-                    <span className="font-medium">Thanh toán:</span>{" "}
-                    {order.payment_method}
+                    <span className="font-medium">{tr("Thanh toán:")}</span>{" "}
+                    {paymentMethodLabel(order.payment_method)}
                   </span>
                 </div>
 
                 <div className="flex items-center gap-2">
                   <Hash className="w-4 h-4 text-pink-300" />
                   <span>
-                    <span className="font-medium">Mã đơn hàng:</span>{" "}
+                    <span className="font-medium">{tr("Mã đơn hàng:")}</span>{" "}
                     {order.order_id}
                   </span>
                 </div>
@@ -254,21 +262,7 @@ export default function HistoryPage() {
 {/* Trạng thái khiếu nại */}
 {order.complaint && (
   <span className="inline-flex items-center gap-2 text-red-300 text-sm mb-2">
-    ⚠
-    {order.complaint.status === "PENDING" &&
-      "Trạng thái: Buyer đã gửi khiếu nại – chờ seller xử lý"}
-
-    {order.complaint.status === "SELLER_COMPENSATED" &&
-      "Trạng thái: Seller đã đền bù – chờ admin xử lý"}
-
-    {order.complaint.status === "SELLER_REFUND" &&
-      "Trạng thái: Seller chấp nhận hoàn tiền – chờ admin duyệt"}
-
-    {order.complaint.status === "ADMIN_REFUNDED" &&
-      "Trạng thái: Admin đã duyệt hoàn tiền"}
-
-    {order.complaint.status === "ADMIN_CLOSED" &&
-      "Trạng thái: Admin đã đóng đơn khiếu nại "}
+    {tr("⚠ Khiếu nại:")} {complaintStatusLabel(order.complaint.status)}
   </span>
 )}
 
@@ -276,38 +270,36 @@ export default function HistoryPage() {
                 {order.status === "completed" ? (
                   <span className="inline-flex items-center gap-2 text-emerald-400 text-sm">
                     <CheckCircle2 className="w-4 h-4" />
-                    Thanh toán thành công!
+                    {tr("Thanh toán thành công!")}
                   </span>
                 ) : order.status === "refunded" ? (
                   <span className="inline-flex items-center gap-2 text-sky-300 text-sm">
                     <CheckCircle2 className="w-4 h-4" />
-                    Đã hoàn tiền về ví của bạn.
+                    {tr("Đã hoàn tiền về ví của bạn.")}
                   </span>
                 ) : order.status === "cancelled" ? (
                   <span className="inline-flex items-center gap-2 text-red-300 text-sm">
                     <Clock3 className="w-4 h-4" />
-                    Đơn hàng đã bị hủy.
+                    {tr("Đơn hàng đã bị hủy.")}
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-2 text-amber-300 text-sm">
                     <Clock3 className="w-4 h-4" />
-                    Đơn hàng đang xử lý...
+                    {tr("Đơn hàng đang xử lý...")}
                   </span>
                 )}
 
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
 
                  {/* Nút tải dataset */}
-{order.status === "completed" && order.dataset?.dataset_id && accessToken && (
-  <a
-    href={getDatasetDownloadUrl(order.dataset.dataset_id, accessToken)}
-    target="_blank"
-    rel="noopener noreferrer"
+{order.status === "completed" && order.dataset?.dataset_id && (
+  <button
+    onClick={() => startDownload(order.dataset!.dataset_id!)}
     className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-white text-sm font-semibold shadow-md shadow-sky-500/30 transition-colors"
   >
     <Download className="w-4 h-4" />
-    Tải dataset
-  </a>
+    {tr("Tải dataset")}
+  </button>
 )}
 
 
@@ -323,7 +315,7 @@ export default function HistoryPage() {
                         }
                         className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-yellow-500 hover:bg-yellow-400 text-black text-sm font-semibold shadow-md shadow-yellow-500/30 transition-colors"
                       >
-                        ⭐ Đánh giá dataset
+                        {tr("⭐ Đánh giá dataset")}
                       </button>
                     )}
 
@@ -338,7 +330,7 @@ export default function HistoryPage() {
                     }}
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-red-500 hover:bg-red-400 text-white text-sm font-semibold shadow-md shadow-red-500/30 transition-colors"
                   >
-                    ⚠ Khiếu nại
+                    {tr("⚠ Khiếu nại")}
                   </button>
                   )}
                 </div>
@@ -355,18 +347,18 @@ export default function HistoryPage() {
       ============================ */}
       {openComplaint && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white p-6 rounded-lg shadow-lg w-[420px] text-black">
+          <div className="bg-white p-6 rounded-lg shadow-lg w-[420px] max-w-[92vw] text-black">
 
             <h2 className="text-xl font-bold mb-4 text-red-600">
-              Gửi khiếu nại đơn hàng
+              {tr("Gửi khiếu nại đơn hàng")}
             </h2>
 
             <p className="text-sm text-gray-600 mb-2">
-              Đơn hàng: {selectedOrder?.order_id}
+              {tr("Đơn hàng:")} {selectedOrder?.order_id}
             </p>
 
             <div className="mb-3">
-              <label className="font-medium">Lý do khiếu nại</label>
+              <label className="font-medium">{tr("Lý do khiếu nại")}</label>
               <textarea
                 className="w-full border rounded p-2 mt-1"
                 rows={3}
@@ -376,7 +368,7 @@ export default function HistoryPage() {
             </div>
 
             <div className="mb-4">
-              <label className="font-medium">Số điện thoại</label>
+              <label className="font-medium">{tr("Số điện thoại")}</label>
               <input
                 className="w-full border rounded p-2 mt-1"
                 value={phone}
@@ -389,14 +381,14 @@ export default function HistoryPage() {
                 onClick={() => setOpenComplaint(false)}
                 className="px-4 py-2 rounded-lg bg-gray-300 hover:bg-gray-200 text-black"
               >
-                Hủy
+                {tr("Hủy")}
               </button>
 
               <button
-                onClick={handleSendComplaint}
+                onClick={() => lock(handleSendComplaint)}
                 className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white"
               >
-                Gửi khiếu nại
+                {tr("Gửi khiếu nại")}
               </button>
             </div>
           </div>

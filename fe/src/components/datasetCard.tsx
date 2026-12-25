@@ -1,26 +1,28 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
+import { assetUrl } from "@/lib/apiBase";
+import Link from "next/link";
 import { motion } from "framer-motion";
 import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { marketStats } from "@/lib/datasetStats";
 import { Dataset } from "@/types";
-import { Database, UserCircle, Coins, Star, Download } from "lucide-react";
+import { Database, UserCircle, Coins, Star, ShoppingBag } from "lucide-react";
 
 interface DatasetCardProps {
     dataset: Dataset;
-    onView?: (dataset: Dataset) => void;
     className?: string;
 }
 
-export function DatasetCard({ dataset, onView, className }: DatasetCardProps) {
-    const imageUrl = dataset.thumbnail_url
-        ? `http://localhost:3001${dataset.thumbnail_url}`
-        : "/placeholder.png";
+export function DatasetCard({ dataset, className }: DatasetCardProps) {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
+    const imageUrl = assetUrl(dataset.thumbnail_url);
 
     const sellerName =
         dataset?.seller?.full_name ||
         dataset?.seller?.email?.split("@")[0] ||
-        "Người bán ẩn danh";
+        tr("Người bán ẩn danh");
 
     const priceVnd = dataset.price_vnd ?? 0;
     const priceEth = dataset.price_eth ?? 0;
@@ -30,13 +32,12 @@ export function DatasetCard({ dataset, onView, className }: DatasetCardProps) {
             ? `NT$ ${priceVnd.toLocaleString()} 元`
             : priceEth > 0
                 ? `${priceEth} ETH`
-                : "免費 (Free)";
+                : tr("免費 (Free)");
 
     const priceColor =
         priceVnd > 0 || priceEth > 0 ? "text-purple-300" : "text-green-400";
 
-    const fakeRating = 4.7;
-    const fakeDownloads = 1200 + Math.floor(Math.random() * 500);
+    const { rating, purchases } = marketStats([dataset]);
 
     return (
         <motion.div
@@ -44,6 +45,7 @@ export function DatasetCard({ dataset, onView, className }: DatasetCardProps) {
             transition={{ duration: 0.25 }}
             className={`relative group cursor-pointer ${className}`}
         >
+            <Link href={`/dataset/${dataset.dataset_id}`} className="block w-full">
             <Card
                 className="overflow-hidden rounded-2xl border border-gray-800 bg-slate-900/60 backdrop-blur-lg shadow-xl hover:shadow-purple-500/40 transition-all duration-300"
             >
@@ -72,7 +74,7 @@ export function DatasetCard({ dataset, onView, className }: DatasetCardProps) {
 
                     {/* MÔ TẢ */}
                     <p className="text-sm text-gray-400 mb-4 line-clamp-2 group-hover:text-gray-300 transition-colors">
-                        {dataset.description || "Không có mô tả chi tiết."}
+                        {dataset.description || tr("Không có mô tả chi tiết.")}
                     </p>
 
                     {/* META: NGƯỜI BÁN, RATING, LƯỢT TẢI */}
@@ -85,9 +87,9 @@ export function DatasetCard({ dataset, onView, className }: DatasetCardProps) {
                         </div>
                         <div className="flex items-center gap-1">
                             <Star className="w-4 h-4 text-yellow-400" />
-                            <span>{fakeRating}</span>
-                            <Download className="w-4 h-4 text-green-400 ml-2" />
-                            <span>{fakeDownloads.toLocaleString()}</span>
+                            <span title={tr("Điểm đánh giá trung bình")}>{rating === null ? "—" : rating.toFixed(1)}</span>
+                            <ShoppingBag className="w-4 h-4 text-green-400 ml-2" />
+                            <span title={tr("Số lượt mua")}>{purchases.toLocaleString("zh-TW")}</span>
                         </div>
                     </div>
 
@@ -106,25 +108,12 @@ export function DatasetCard({ dataset, onView, className }: DatasetCardProps) {
                     </div>
 
                     {/* CTA */}
-                    <motion.div
-                        initial={{ opacity: 0, y: 10 }}
-                        whileHover={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.3 }}
-                    >
-                        <Button
-                            onClick={() => onView?.(dataset)}
-                            className="w-full bg-gradient-to-r from-purple-600 to-green-500 text-white font-bold text-base shadow-md hover:shadow-lg hover:from-purple-500 hover:to-green-400 transition-all duration-300"
-                        >
-                            <motion.span
-                                whileHover={{ x: 2 }}
-                                transition={{ type: "spring", stiffness: 200 }}
-                            >
-                                🔍 Xem chi tiết
-                            </motion.span>
-                        </Button>
-                    </motion.div>
+                    <span className="block w-full rounded-md py-2 text-center bg-gradient-to-r from-purple-600 to-green-500 text-white font-bold text-base shadow-md group-hover:shadow-lg group-hover:from-purple-500 group-hover:to-green-400 transition-all duration-300">
+                        {tr("🔍 Xem chi tiết")}
+                    </span>
                 </CardContent>
             </Card>
+            </Link>
 
             {/* BORDER GLOW HOVER */}
             <motion.div

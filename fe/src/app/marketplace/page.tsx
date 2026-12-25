@@ -1,5 +1,7 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
 import { useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import {
@@ -19,15 +21,21 @@ import { useActiveDatasets } from "@/hooks/dataset/useDataset";
 import { useCategories } from "@/hooks/category/useCategory";
 import { Dataset } from "@/types";
 import Navbar from "@/components/navBar";
+import LoadError from "@/components/LoadError";
+import { marketStats } from "@/lib/datasetStats";
+import { decodeToken } from "@/lib/decodeToken";
+import { getToken } from "@/lib/session";
+import { getUserProfile } from "@/services/userService";
 
 export default function MarketplacePage() {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
     const [search, setSearch] = useState("");
     const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
     const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
     const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
 
     const { data: categories = [] } = useCategories();
-    const { data: allDatasets = [], isLoading } = useActiveDatasets();
+    const { data: allDatasets = [], isLoading, error, refetch } = useActiveDatasets();
 
     const datasets = useMemo(() => {
         let filtered = allDatasets.filter((ds: Dataset) => {
@@ -44,6 +52,15 @@ export default function MarketplacePage() {
                 : b.title.localeCompare(a.title)
         );
     }, [allDatasets, search, selectedCategory, sortOrder]);
+
+    // Người bán về kênh bán để đăng, người mua đi đăng ký bán, khách thì đăng nhập trước
+    const goToUpload = async () => {
+        const token = getToken();
+        const user = decodeToken(token);
+        if (!user) return void (window.location.href = "/login");
+        const role = await getUserProfile(token).then((p) => p.role as string, () => user.role);
+        window.location.href = role === "buyer" ? "/seller/register" : `/seller/${user.user_id}`;
+    };
 
     if (isLoading) {
         return (
@@ -81,17 +98,16 @@ export default function MarketplacePage() {
                         className="text-center mb-16 space-y-6"
                     >
                         <h1 className="text-6xl font-extrabold bg-gradient-to-r from-purple-400 via-green-400 to-cyan-400 bg-clip-text text-transparent">
-                            Marketplace Datasets
+                            {tr("Marketplace Datasets")}
                         </h1>
                         <p className="text-gray-400 max-w-2xl mx-auto text-lg leading-relaxed">
-                            Khám phá, chia sẻ và thương mại hóa dữ liệu AI – nơi cộng đồng Việt Nam
-                            kết nối tri thức & sáng tạo 🚀
+                            {tr("Khám phá, chia sẻ và thương mại hóa dữ liệu AI, nơi kết nối người có dữ liệu và người cần dữ liệu tại Đài Loan.")}
                         </p>
                         <div className="flex justify-center gap-6 mt-6">
                             {[
-                                { label: "Datasets", value: "12.5K+", color: "text-green-400" },
-                                { label: "Người dùng", value: "3.2K+", color: "text-purple-400" },
-                                { label: "Danh mục", value: "48+", color: "text-cyan-400" },
+                                { label: tr("Dataset"), value: allDatasets.length, color: "text-green-400" },
+                                { label: tr("Người bán"), value: marketStats(allDatasets).sellers, color: "text-purple-400" },
+                                { label: tr("Danh mục"), value: categories.length, color: "text-cyan-400" },
                             ].map((s, i) => (
                                 <div
                                     key={i}
@@ -109,7 +125,7 @@ export default function MarketplacePage() {
                         <div className="relative w-full sm:w-1/2">
                             <Search className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
                             <Input
-                                placeholder="Tìm kiếm dataset..."
+                                placeholder={tr("Tìm kiếm dataset...")}
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
                                 className="pl-10 pr-4 py-2 w-full bg-slate-900 border border-gray-700 rounded-lg focus:ring-2 focus:ring-purple-500"
@@ -151,7 +167,7 @@ export default function MarketplacePage() {
                                     : "bg-slate-800 border border-gray-600 text-gray-300 hover:bg-slate-700"
                                 }`}
                         >
-                            🔥 Tất cả
+                            {tr("🔥 Tất cả")}
                         </Button>
                         {categories.map((cat) => (
                             <Button
@@ -169,9 +185,11 @@ export default function MarketplacePage() {
                     </motion.div>
 
                     {/* 🧠 Datasets Section */}
-                    {datasets.length === 0 ? (
+                    {error ? (
+                        <LoadError error={error} onRetry={refetch} />
+                    ) : datasets.length === 0 ? (
                         <p className="text-center text-gray-400 mt-20 text-lg">
-                            Không tìm thấy dataset nào phù hợp 😔
+                            {tr("Không tìm thấy dataset nào phù hợp 😔")}
                         </p>
                     ) : (
                         <motion.div
@@ -191,24 +209,11 @@ export default function MarketplacePage() {
                                 >
                                     <DatasetCard
                                         dataset={ds}
-                                        onView={() =>
-                                            (window.location.href = `/dataset/${ds.dataset_id}`)
-                                        }
                                         className={`glass ${viewMode === "grid"
                                                 ? "hover:scale-105"
                                                 : "flex hover:translate-x-1"
                                             } hover:shadow-lg hover:shadow-purple-500/30 transition-all duration-300`}
                                     />
-
-                                    {/* Hover overlay */}
-                                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent opacity-0 group-hover:opacity-100 transition-opacity rounded-xl flex items-end justify-center">
-                                        <Button
-                                            size="sm"
-                                            className="mb-4 bg-purple-600 hover:bg-purple-700 text-white rounded-full"
-                                        >
-                                            Xem chi tiết
-                                        </Button>
-                                    </div>
                                 </motion.div>
                             ))}
                         </motion.div>
@@ -222,13 +227,13 @@ export default function MarketplacePage() {
                         className="text-center mt-20"
                     >
                         <h3 className="text-2xl font-semibold mb-4 text-gray-100">
-                            Bạn có dữ liệu AI muốn chia sẻ?
+                            {tr("Bạn có dữ liệu AI muốn chia sẻ?")}
                         </h3>
                         <Button
-                            onClick={() => (window.location.href = "/upload")}
+                            onClick={goToUpload}
                             className="bg-gradient-to-r from-green-500 to-purple-500 text-white px-8 py-3 rounded-full hover:scale-105 transition-all"
                         >
-                            📤 Đăng dataset của bạn ngay
+                            {tr("📤 Đăng dataset của bạn ngay")}
                         </Button>
                     </motion.div>
 
@@ -244,7 +249,7 @@ export default function MarketplacePage() {
                             className="bg-gradient-to-r from-purple-500 to-green-400 px-8 py-3 rounded-xl hover:scale-105 transition-all shadow-md shadow-green-500/20"
                         >
                             <Grid3X3 className="mr-2 h-5 w-5" />
-                            Trở lại đầu trang
+                            {tr("Trở lại đầu trang")}
                         </Button>
                     </motion.div>
                 </div>

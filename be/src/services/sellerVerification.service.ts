@@ -4,6 +4,7 @@ import { SellerVerificationStatus, Role } from "@prisma/client";
 import { runSellerVerificationAI, SellerVerificationAIResult } from "./sellerVerificationAi.service";
 
 import prisma from "../utils/prisma";
+import { deleteSellerImages } from "../utils/uploadFiles";
 import { conflict, notFound } from "../utils/httpError";
 
 const userSelect = { select: { user_id: true, email: true, full_name: true } };
@@ -76,7 +77,7 @@ export class SellerVerificationService {
   static async updateStatus(params: { id: string; status: SellerVerificationStatus; admin_note?: string }) {
     const { id, status, admin_note } = params;
 
-    return prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       const claimed = await tx.sellerVerification.updateMany({
         where: { id, status: SellerVerificationStatus.PENDING },
         data: { status, admin_note: admin_note ?? null, reviewed_at: new Date() },
@@ -104,5 +105,11 @@ export class SellerVerificationService {
 
       return verification;
     });
+
+    // Hồ sơ bị từ chối phải nộp lại ảnh mới, không giữ ảnh giấy tờ cũ trên máy chủ
+    if (status === SellerVerificationStatus.REJECTED) {
+      await deleteSellerImages([result.front_image_url, result.back_image_url]);
+    }
+    return result;
   }
 }

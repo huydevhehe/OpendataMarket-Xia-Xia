@@ -1,5 +1,12 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
+import { getToken } from "@/lib/session";
+import { useSubmitLock } from "@/hooks/useSubmitLock";
+import { apiError } from "@/lib/apiError";
+import LoadError from "@/components/LoadError";
+import { API_BASE } from "@/lib/apiBase";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -13,8 +20,11 @@ type WithdrawDto = {
 };
 
 export default function WithdrawSellerPage() {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
   const [items, setItems] = useState<WithdrawDto[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const lock = useSubmitLock();
 
   const [modalOpen, setModalOpen] = useState(false);
   const [amount, setAmount] = useState("");
@@ -26,19 +36,20 @@ export default function WithdrawSellerPage() {
   const fetchData = async () => {
     try {
       setLoading(true);
+      setLoadError(null);
       const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/withdraw/me`,
-        { credentials: "include" }
+        `${API_BASE}/withdraw/me`,
+        { headers: { Authorization: `Bearer ${getToken()}` } }
       );
 
       if (!res.ok) {
-        throw new Error("Không thể tải lịch sử rút tiền");
+        throw new Error(tr("Không thể tải lịch sử rút tiền"));
       }
 
       const data = await res.json();
       setItems(Array.isArray(data) ? data : []);
     } catch (err: any) {
-      toast.error(err.message || "Lỗi khi tải dữ liệu rút tiền");
+      setLoadError(err);
       setItems([]);
     } finally {
       setLoading(false);
@@ -67,7 +78,7 @@ export default function WithdrawSellerPage() {
     const cleaned = amount.replace(/[,\s]/g, "");
     const value = Number(cleaned);
     if (!/^\d+$/.test(cleaned) || value < 100) {
-      toast.error("Số tiền phải là số nguyên, tối thiểu NT$ 100");
+      toast.error(tr("Số tiền phải là số nguyên, tối thiểu NT$ 100"));
       return;
     }
 
@@ -75,25 +86,24 @@ export default function WithdrawSellerPage() {
       setSubmitting(true);
 
       const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/withdraw`,
+        `${API_BASE}/withdraw`,
         {
           method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${getToken()}` },
           body: JSON.stringify({ amount: value }),
         }
       );
 
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        throw new Error(body?.error || "Tạo yêu cầu rút tiền thất bại");
+        throw new Error(body?.error || tr("Tạo yêu cầu rút tiền thất bại"));
       }
 
-      toast.success("Đã tạo yêu cầu rút tiền, chờ admin duyệt");
-      closeModal();
+      toast.success(tr("Đã tạo yêu cầu rút tiền, chờ admin duyệt"));
+      setModalOpen(false);
       fetchData();
     } catch (err: any) {
-      toast.error(err.message || "Lỗi khi gửi yêu cầu rút tiền");
+      toast.error(apiError(err, tr("Lỗi khi gửi yêu cầu rút tiền")));
     } finally {
       setSubmitting(false);
     }
@@ -115,11 +125,11 @@ export default function WithdrawSellerPage() {
   const getStatusLabel = (status: WithdrawDto["status"]) => {
     switch (status) {
       case "PENDING":
-        return "Đang chờ duyệt";
+        return tr("Đang chờ duyệt");
       case "APPROVED":
-        return "Đã thanh toán";
+        return tr("Đã thanh toán");
       case "REJECTED":
-        return "Bị từ chối";
+        return tr("Bị từ chối");
       default:
         return status;
     }
@@ -127,11 +137,11 @@ export default function WithdrawSellerPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-semibold">Rút tiền</h2>
+          <h2 className="text-2xl font-semibold">{tr("Rút tiền")}</h2>
           <p className="text-sm text-slate-400">
-            Tạo yêu cầu rút số dư khả dụng, admin sẽ kiểm tra và duyệt.
+            {tr("Tạo yêu cầu rút số dư khả dụng, admin sẽ kiểm tra và duyệt.")}
           </p>
         </div>
 
@@ -139,17 +149,19 @@ export default function WithdrawSellerPage() {
           onClick={openModal}
           className="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-900 text-sm font-semibold shadow-md transition"
         >
-          + Tạo yêu cầu rút tiền
+          {tr("+ Tạo yêu cầu rút tiền")}
         </button>
       </div>
 
       {loading && (
-        <p className="text-sm text-slate-400">Đang tải lịch sử rút tiền...</p>
+        <p className="text-sm text-slate-400">{tr("Đang tải lịch sử rút tiền...")}</p>
       )}
 
-      {!loading && items.length === 0 && (
+      {!loading && !!loadError && <LoadError error={loadError} onRetry={fetchData} />}
+
+      {!loading && !loadError && items.length === 0 && (
         <div className="px-4 py-3 bg-slate-900/70 border border-slate-700 rounded-lg text-sm text-slate-400">
-          Chưa có yêu cầu rút tiền nào.
+          {tr("Chưa có yêu cầu rút tiền nào.")}
         </div>
       )}
 
@@ -173,7 +185,7 @@ export default function WithdrawSellerPage() {
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-1">
-                時間 / Tạo lúc:{" "}
+                {tr("Tạo lúc:")}{" "}
                 {new Date(w.created_at).toLocaleString("zh-TW", {
                   timeZone: "Asia/Taipei",
                   hour: "2-digit",
@@ -185,7 +197,7 @@ export default function WithdrawSellerPage() {
               </p>
               {w.note && (
                 <p className="text-xs text-slate-500 mt-1">
-                  Ghi chú admin: <span className="text-slate-200">{w.note}</span>
+                  {tr("Ghi chú admin:")} <span className="text-slate-200">{w.note}</span>
                 </p>
               )}
             </div>
@@ -198,20 +210,20 @@ export default function WithdrawSellerPage() {
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70">
           <div className="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-6 space-y-4">
             <h3 className="text-lg font-semibold text-white">
-              申請提領 / Yêu cầu rút tiền
+              {tr("Yêu cầu rút tiền")}
             </h3>
             <p className="text-sm text-slate-300">
-              請輸入欲提領金額 (新臺幣 NT$)，款項將匯入您綁定之台灣銀行帳號。
+              {tr("請輸入欲提領金額 (新臺幣 NT$)，款項將匯入您綁定之台灣銀行帳號。")}
             </p>
 
             <div className="space-y-2">
               <label className="text-xs text-slate-400">
-                提領金額 / Số tiền cần rút (NT$)
+                {tr("Số tiền cần rút (NT$)")}
               </label>
               <input
                 type="number"
                 min={100}
-                placeholder="例如：1000"
+                placeholder={tr("例如：1000")}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 className="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
@@ -224,14 +236,14 @@ export default function WithdrawSellerPage() {
                 disabled={submitting}
                 className="px-4 py-2 rounded-lg text-sm border border-slate-600 text-slate-200 hover:bg-slate-800 transition disabled:opacity-50"
               >
-                Huỷ
+                {tr("Huỷ")}
               </button>
               <button
-                onClick={handleSubmit}
+                onClick={() => lock(handleSubmit)}
                 disabled={submitting}
                 className="px-4 py-2 rounded-lg text-sm font-semibold text-slate-900 bg-emerald-500 hover:bg-emerald-400 transition disabled:opacity-60"
               >
-                {submitting ? "Đang gửi..." : "Xác nhận rút tiền"}
+                {submitting ? tr("Đang gửi...") : tr("Xác nhận rút tiền")}
               </button>
             </div>
           </div>

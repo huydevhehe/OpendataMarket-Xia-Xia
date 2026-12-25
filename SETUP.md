@@ -90,6 +90,15 @@ cd be && npm run build && npm start
 cd fe && npm run build && npm start
 ```
 
+### Cho máy khác trong cùng mạng truy cập
+
+Giả sử máy chạy web có IP `192.168.1.7` (xem bằng `ipconfig`).
+
+1. `be/.env`: đặt `API_PUBLIC_URL="http://192.168.1.7:3001"` và `CORS_ORIGINS="http://192.168.1.7:3000"`.
+2. `fe/.env.local`: đặt `NEXT_PUBLIC_API_URL="http://192.168.1.7:3001"`. Giá trị này được ghi vào bản build nên phải đặt **trước khi** `npm run build`; đổi IP thì build lại.
+3. Cập nhật database (`cd be && npx prisma migrate deploy`), rồi chạy hai server như trên.
+4. Máy khác mở `http://192.168.1.7:3000`. Windows Firewall phải cho phép cổng 3000 và 3001.
+
 ## 7. Tài khoản demo (sau khi seed)
 
 | Vai trò | Email | Mật khẩu |
@@ -102,6 +111,13 @@ cd fe && npm run build && npm start
 
 ## 8. Kiểm tra máy mới có chạy đúng không
 
+Test tự động. Test BE **ghi dữ liệu**, nên chỉ chạy trên database riêng có chữ `test` hoặc `uat` trong tên (đã `migrate deploy` và seed):
+
+```bash
+cd be && TEST_DATABASE_URL="postgresql://<user>:<password>@localhost:5432/opendatamarket_test?schema=public" npm test
+cd fe && npx tsc --noEmit && npx vitest run
+```
+
 Chạy backend trên database **vừa seed**, rồi ở thư mục gốc:
 
 ```bash
@@ -112,7 +128,5 @@ Kết quả phải là `0 lỗi`. Script có ghi dữ liệu thử, nên chạy 
 
 ## 9. Ảnh còn thiếu
 
-Các ảnh sau được code gọi tới nhưng chưa từng có trong dự án. Đặt vào `fe/public/`:
-
-- `upload/qr-code.png`: mã QR ở trang nạp tiền. **Thiếu thì người dùng không có mã để chuyển khoản.** `.gitignore` đang bỏ qua mọi thư mục `upload/`, nên file này phải chép tay.
-- `logo-ai.png`, `logo-powerbi.png`: logo ở trang chi tiết dataset.
+- `be/public/upload/qr-code.png`: ảnh mã QR thật ở trang nạp tiền. Có file thì trang tự hiện; không có thì trang chỉ hiện thông tin chuyển khoản. `.gitignore` bỏ qua thư mục `upload/`, nên phải chép tay.
+- `fe/public/logo-ai.png`, `fe/public/logo-powerbi.png`: logo ở trang chi tiết dataset.

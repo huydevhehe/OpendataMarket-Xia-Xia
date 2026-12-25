@@ -1,5 +1,9 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
+import { getToken } from "@/lib/session";
+import { apiError } from "@/lib/apiError";
+import { API_BASE } from "@/lib/apiBase";
 import { useEffect, useState } from "react";
 import axios from "axios";
 
@@ -21,6 +25,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import LoadError from "@/components/LoadError";
+import { ledgerDescription } from "@/lib/ledgerDescription";
 import { useLanguage } from "@/context/LanguageContext";
 
 type WalletTxStatus = "PENDING" | "COMPLETED" | "FAILED";
@@ -61,8 +67,6 @@ interface WalletResponse {
   transactions: WalletTransaction[];
 }
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
 
 export default function WalletPage() {
   const { t } = useLanguage();
@@ -72,19 +76,16 @@ export default function WalletPage() {
   const [amount, setAmount] = useState<string>("500");
   const [topupLoading, setTopupLoading] = useState(false);
 
-  useEffect(() => {
     const fetchWallet = async () => {
       try {
         setLoading(true);
         setError(null);
 
         const token =
-          typeof window !== "undefined"
-            ? localStorage.getItem("accessToken")
-            : null;
+          getToken();
 
         if (!token) {
-          setError("請先登入帳號以查看錢包 / Vui lòng đăng nhập.");
+          setError(tr("Vui lòng đăng nhập."));
           setLoading(false);
           return;
         }
@@ -101,12 +102,13 @@ export default function WalletPage() {
         setData(res.data);
       } catch (err) {
         console.error("FETCH WALLET ERROR:", err);
-        setError("無法取得錢包資訊，請稍後再試 / Lỗi tải thông tin ví.");
+        setError(apiError(err, tr("Lỗi tải thông tin ví.")));
       } finally {
         setLoading(false);
       }
     };
 
+  useEffect(() => {
     fetchWallet();
   }, []);
 
@@ -128,12 +130,10 @@ export default function WalletPage() {
   // ==========================
   const handleTopup = async () => {
     const token =
-      typeof window !== "undefined"
-        ? localStorage.getItem("accessToken")
-        : null;
+      getToken();
 
     if (!token) {
-      toast.error("請先登入帳號 / Cần đăng nhập để nạp tiền.");
+      toast.error(tr("Cần đăng nhập để nạp tiền."));
       return;
     }
 
@@ -148,6 +148,7 @@ export default function WalletPage() {
   };
 
   const getAmountColor = (tx: WalletTransaction) => {
+    if (tx.status === "FAILED") return "text-gray-500 line-through"; // không tính vào số dư
     if (tx.amount > 0) return "text-emerald-400";
     if (tx.amount < 0) return "text-red-400";
     return "text-gray-300";
@@ -294,11 +295,13 @@ export default function WalletPage() {
 
           {loading ? (
             <div className="py-10 text-center text-sm text-gray-200">
-              Đang tải lịch sử ví...
+              {tr("Đang tải lịch sử ví...")}
             </div>
+          ) : error ? (
+            <LoadError error={{ error }} onRetry={fetchWallet} />
           ) : !data || transactions.length === 0 ? (
             <Card className="p-4 bg-slate-900/70 border-slate-800 text-sm text-gray-200">
-              Chưa có giao dịch ví nào.
+              {tr("Chưa có giao dịch ví nào.")}
             </Card>
           ) : (
             <div className="space-y-2">
@@ -320,7 +323,7 @@ export default function WalletPage() {
                         {getTypeLabel(tx.type)}
                       </p>
                       <p className="text-xs text-slate-300">
-                        {tx.description || "Không có mô tả"}
+                        {ledgerDescription(tx.description)}
                       </p>
                       <p className="text-[11px] text-gray-500 flex items-center gap-1 mt-1">
                         <Clock3 className="w-3 h-3" />
@@ -335,8 +338,9 @@ export default function WalletPage() {
                         "text-sm font-semibold " + getAmountColor(tx)
                       }
                     >
-                      {tx.amount > 0 ? "+" : ""}
-                      {formatMoney(Math.abs(tx.amount))}
+                      {tx.amount === 0
+                        ? "—"
+                        : `${tx.amount > 0 ? "+" : "−"}${formatMoney(Math.abs(tx.amount))}`}
                     </span>
                     {getStatusBadge(tx.status)}
                   </div>

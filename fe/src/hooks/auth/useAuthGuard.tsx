@@ -1,57 +1,62 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { jwtDecode } from "jwt-decode";
-import Cookies from "js-cookie";
+import api from "@/lib/axios";
+import { decodeToken } from "@/lib/decodeToken";
+import { clearSession, getToken } from "@/lib/session";
 
-interface DecodedToken {
-    user_id: string;
-    email: string;
-    role: string;
-    exp: number;
-}
-
+/**
+ * Chặn trang theo vai trò. Vai trò lấy từ máy chủ vì mã đăng nhập chỉ ghi vai trò lúc đăng nhập:
+ * người vừa được duyệt bán hàng vẫn mang mã "buyer".
+ */
 export function useAuthGuard(allowedRoles: string[] = ["admin"]) {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
     const router = useRouter();
 
     useEffect(() => {
-        let token = Cookies.get("accessToken");
+        let cancelled = false;
 
-        // Fallback sang localStorage nếu chưa có cookie
-        if (!token) token = localStorage.getItem("accessToken") || "";
-
-        // ❌ Không có token → redirect login
-        if (!token) {
+        const deny = (message: string) => {
+            alert(message);
             router.replace("/login");
-            alert("Bạn cần đăng nhập để truy cập trang này!");
-            return;
-        }
+        };
 
-        try {
-            const decoded = jwtDecode<DecodedToken>(token);
+        const check = async () => {
+            const token = getToken();
+            const decoded = decodeToken(token);
 
-            // ⏰ Token hết hạn → xóa và redirect
-            if (decoded.exp * 1000 < Date.now()) {
-                Cookies.remove("accessToken");
-                localStorage.removeItem("accessToken");
-                router.replace("/login");
-                return;
+            if (!decoded || (decoded.exp ?? 0) * 1000 < Date.now()) {
+                clearSession();
+                return deny(token ? tr("Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.") : tr("Bạn cần đăng nhập để truy cập trang này!"));
             }
 
-            // ⚠️ Nếu role KHÔNG nằm trong allowedRoles → redirect
-            if (!allowedRoles.includes(decoded.role)) {
-                alert("Truy cập bị từ chối! Bạn không có quyền truy cập trang này.");
-                router.replace("/login");
-                return;
+            let role = decoded.role;
+            try {
+                const res = await api.get<{ data: { role: string } }>("/user/me", {
+                    headers: { Authorization: `Bearer ${token}` },
+                });
+                role = res.data.data.role;
+            } catch (err: any) {
+                if (cancelled) return;
+                // Bị khoá thì setupApiClient đã lo; mất kết nối thì tạm dùng vai trò trong mã, máy chủ vẫn tự chặn
+                if (err?.response?.status === 401) {
+                    clearSession();
+                    return deny(tr("Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại."));
+                }
+                if (err?.response) return;
             }
+            if (!cancelled && !allowedRoles.includes(role)) {
+                deny(tr("Truy cập bị từ chối! Bạn không có quyền truy cập trang này."));
+            }
+        };
 
-        } catch (err) {
-            // ❌ Token lỗi hoặc không decode được → redirect
-            console.error("Lỗi decode token:", err);
-            Cookies.remove("accessToken");
-            localStorage.removeItem("accessToken");
-            router.replace("/login");
-        }
+        check();
+        return () => {
+            cancelled = true;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [router]);
 }

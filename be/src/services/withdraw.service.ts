@@ -38,19 +38,8 @@ export const createWithdrawRequest = async (
     if (held.count !== 1) throw badRequest("Số dư ví không đủ để rút");
     const wallet = await tx.wallet.findUniqueOrThrow({ where: { user_id: user.user_id } });
 
-    // 2. Log transaction (WITHDRAW_REQ)
-    await tx.walletTransaction.create({
-      data: {
-        wallet_id: wallet.wallet_id,
-        type: WalletTxType.WITHDRAW_REQ,
-        status: WalletTxStatus.COMPLETED,
-        amount: -amount,
-        description: "Seller yêu cầu rút tiền",
-      },
-    });
-
-    // 3. Tạo WithdrawRequest
-    return tx.withdrawRequest.create({
+    // 2. Tạo WithdrawRequest
+    const request = await tx.withdrawRequest.create({
       data: {
         user_id: user.user_id,
         amount,
@@ -58,6 +47,19 @@ export const createWithdrawRequest = async (
         note,
       },
     });
+
+    // 3. Ghi sổ ở trạng thái chờ; admin duyệt hay từ chối thì chính dòng này đổi trạng thái
+    await tx.walletTransaction.create({
+      data: {
+        wallet_id: wallet.wallet_id,
+        type: WalletTxType.WITHDRAW_REQ,
+        status: WalletTxStatus.PENDING,
+        amount: -amount,
+        description: "Seller yêu cầu rút tiền",
+        bank_reference: request.withdraw_id,
+      },
+    });
+    return request;
   });
 };
 
@@ -132,6 +134,21 @@ const moveFromPending = async (
   return tx.wallet.findUniqueOrThrow({ where: { user_id: userId } });
 };
 
+// Đổi trạng thái dòng sổ của yêu cầu rút. Trả false với yêu cầu tạo từ bản cũ (sổ chưa gắn mã).
+const settleLedger = async (
+  tx: Prisma.TransactionClient,
+  walletId: string,
+  withdrawId: string,
+  status: WalletTxStatus,
+  description: string,
+) => {
+  const settled = await tx.walletTransaction.updateMany({
+    where: { wallet_id: walletId, type: WalletTxType.WITHDRAW_REQ, bank_reference: withdrawId },
+    data: { status, description },
+  });
+  return settled.count === 1;
+};
+
 // Admin approve
 export const adminApproveWithdraw = async (rawId: unknown, adminId: string) => {
   const withdraw_id = requireString(rawId, "withdraw_id", 100);
@@ -140,15 +157,18 @@ export const adminApproveWithdraw = async (rawId: unknown, adminId: string) => {
     // Tiền đã bị trừ khỏi balance khi tạo request, giờ chỉ giảm pending_balance
     const wallet = await moveFromPending(tx, request.user_id, request.amount, false);
 
-    await tx.walletTransaction.create({
-      data: {
-        wallet_id: wallet.wallet_id,
-        type: WalletTxType.WITHDRAW_DONE,
-        status: WalletTxStatus.COMPLETED,
-        amount: 0,
-        description: `Admin xác nhận đã chuyển NT$ ${request.amount}`,
-      },
-    });
+    const description = `Admin xác nhận đã chuyển NT$ ${request.amount}`;
+    if (!(await settleLedger(tx, wallet.wallet_id, withdraw_id, WalletTxStatus.COMPLETED, description))) {
+      await tx.walletTransaction.create({
+        data: {
+          wallet_id: wallet.wallet_id,
+          type: WalletTxType.WITHDRAW_DONE,
+          status: WalletTxStatus.COMPLETED,
+          amount: 0,
+          description,
+        },
+      });
+    }
 
     return request;
   });
@@ -166,15 +186,18 @@ export const adminRejectWithdraw = async (rawId: unknown, adminId: string, rawNo
     });
     const wallet = await moveFromPending(tx, request.user_id, request.amount, true);
 
-    await tx.walletTransaction.create({
-      data: {
-        wallet_id: wallet.wallet_id,
-        type: WalletTxType.ADJUST,
-        status: WalletTxStatus.COMPLETED,
-        amount: request.amount,
-        description: "Yêu cầu rút bị từ chối, hoàn lại số dư",
-      },
-    });
+    const description = "Yêu cầu rút bị từ chối, hoàn lại số dư";
+    if (!(await settleLedger(tx, wallet.wallet_id, withdraw_id, WalletTxStatus.FAILED, description))) {
+      await tx.walletTransaction.create({
+        data: {
+          wallet_id: wallet.wallet_id,
+          type: WalletTxType.ADJUST,
+          status: WalletTxStatus.COMPLETED,
+          amount: request.amount,
+          description,
+        },
+      });
+    }
 
     return request;
   });

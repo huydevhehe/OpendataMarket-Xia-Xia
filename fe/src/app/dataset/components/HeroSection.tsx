@@ -1,12 +1,11 @@
 "use client";
 
+import { assetUrl } from "@/lib/apiBase";
 import { motion } from "framer-motion";
 import { Dataset } from "@/types";
 
 export default function HeroSection({ dataset }: { dataset: Dataset }) {
-    const imageUrl = dataset.thumbnail_url
-        ? `http://localhost:3001${dataset.thumbnail_url}`
-        : "/placeholder.png";
+    const imageUrl = assetUrl(dataset.thumbnail_url);
 
     return (
         <section className="relative w-full h-[380px] overflow-hidden">
@@ -33,7 +32,7 @@ export default function HeroSection({ dataset }: { dataset: Dataset }) {
                     transition={{ delay: 0.2, duration: 0.5 }}
                     className="max-w-2xl text-gray-300 text-lg"
                 >
-                    {dataset.description?.slice(0, 180)}...
+                    {dataset.description && dataset.description.length > 180 ? `${dataset.description.slice(0, 180)}…` : dataset.description}
                 </motion.p>
             </div>
         </section>

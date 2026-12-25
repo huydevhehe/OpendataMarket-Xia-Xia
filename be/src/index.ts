@@ -25,6 +25,8 @@ import sellerUploadRouter from "./routes/sellerUpload.route";
 import aiSearch from "./routes/aiSearch.route";
 import walletRoutes from "./routes/wallet.route";
 import depositRoutes from "./routes/deposit.route";
+import contactRoutes from "./routes/contact.route";
+import adminRoutes from "./routes/admin.route";
 import escrowRoutes from "./routes/escrow.route";
 import withdrawRoutes from "./routes/withdraw.route";
 import cookieParser from "cookie-parser";
@@ -63,6 +65,7 @@ app.use(
 
     credentials: true,
     allowedHeaders: ["Content-Type", "Authorization"],
+    exposedHeaders: ["Content-Disposition"], // để FE đọc được tên file khi tải
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   })
 );
@@ -102,6 +105,8 @@ app.use("/wallet", walletRoutes);
 app.use("/escrow", escrowRoutes);
 app.use("/withdraw", withdrawRoutes);
 app.use("/deposit", depositRoutes);
+app.use("/contact", contactRoutes);
+app.use("/admin", adminRoutes);
 
 app.use("/api/complaints", complaintRoute);
 app.use("/seller-upload", sellerUploadRouter);

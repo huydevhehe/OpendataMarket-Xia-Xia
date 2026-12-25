@@ -1,4 +1,8 @@
 "use client";
+import { tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
+import LoadError from "@/components/LoadError";
+import { getToken } from "@/lib/session";
 import { useState } from "react";
 import { toast } from "sonner";
 import { apiError } from "@/lib/apiError";
@@ -37,17 +41,15 @@ import {
 } from "@/components/ui/dialog";
 
 export default function AdminDatasetPage() {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
     const [sellerName, setSellerName] = useState("");
     const [selectedDatasetId, setSelectedDatasetId] = useState<string | null>(null);
     const [showDetail, setShowDetail] = useState(false);
 
-    const token =
-        localStorage.getItem("accessToken") ||
-        localStorage.getItem("token") ||
-        "";
+    const token = getToken();
 
     // 🔹 Lấy danh sách dataset, lọc theo tên người bán ngay trên client
-    const { data: rawData = [], isLoading } = useDatasets(token);
+    const { data: rawData = [], isLoading, error, refetch } = useDatasets(token);
 
     const keyword = sellerName.trim().toLowerCase();
     const datasets = (Array.isArray(rawData) ? rawData : []).filter(
@@ -65,19 +67,19 @@ export default function AdminDatasetPage() {
             const formData = new FormData();
             formData.append("is_active", String(!dataset.is_active));
             await updateDataset.mutateAsync({ id: dataset.dataset_id, formData });
-            toast.success("Cập nhật trạng thái thành công!");
+            toast.success(tr("Cập nhật trạng thái thành công!"));
         } catch (err) {
-            toast.error(apiError(err, "Cập nhật thất bại!"));
+            toast.error(apiError(err, tr("Cập nhật thất bại!")));
         }
     };
 
     const handleDelete = async (id: string) => {
-        if (!confirm("Ngài có chắc muốn xóa dataset này chứ?")) return;
+        if (!confirm(tr("Ngài có chắc muốn xóa dataset này chứ?"))) return;
         try {
             await deleteDataset.mutateAsync(id);
-            toast.success("Đã xóa dataset!");
+            toast.success(tr("Đã xóa dataset!"));
         } catch (err) {
-            toast.error(apiError(err, "Xóa thất bại!"));
+            toast.error(apiError(err, tr("Xóa thất bại!")));
         }
     };
 
@@ -89,16 +91,18 @@ export default function AdminDatasetPage() {
     if (isLoading)
         return (
             <p className="text-gray-400 text-center mt-10">
-                Đang tải dữ liệu...
+                {tr("Đang tải dữ liệu...")}
             </p>
         );
+
+    if (error) return <LoadError error={error} onRetry={refetch} />;
 
     return (
         <div className="space-y-6">
             <Card className="bg-gray-900 border border-gray-700">
                 <CardHeader>
                     <CardTitle className="text-sky-400 text-2xl font-semibold">
-                        📂 Quản lý Dataset
+                        {tr("📂 Quản lý Dataset")}
                     </CardTitle>
                 </CardHeader>
                 <CardContent>
@@ -106,7 +110,7 @@ export default function AdminDatasetPage() {
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 mb-6">
                         <div className="relative flex-1">
                             <Input
-                                placeholder="Tìm kiếm theo tên người bán..."
+                                placeholder={tr("Tìm kiếm theo tên người bán...")}
                                 value={sellerName}
                                 onChange={(e) => setSellerName(e.target.value)}
                                 className="bg-gray-800 border-gray-600 text-white pl-10 placeholder:text-gray-400"
@@ -120,7 +124,7 @@ export default function AdminDatasetPage() {
                                 onClick={() => setSellerName("")}
                                 className="flex items-center gap-2 border-red-500 text-red-400 hover:bg-red-900/30"
                             >
-                                <XCircle className="w-4 h-4" /> Xóa lọc
+                                <XCircle className="w-4 h-4" /> {tr("Xóa lọc")}
                             </Button>
                         )}
                     </div>
@@ -131,11 +135,11 @@ export default function AdminDatasetPage() {
                             <TableHeader className="bg-gray-800/50">
                                 <TableRow className="border-gray-700">
                                     <TableHead className="text-gray-400">#</TableHead>
-                                    <TableHead className="text-sky-400">Tiêu đề Dataset</TableHead>
-                                    <TableHead className="text-gray-400">Người bán</TableHead>
-                                    <TableHead className="text-right text-gray-400">價格 (NT$)</TableHead>
-                                    <TableHead className="text-center text-gray-400">Trạng thái</TableHead>
-                                    <TableHead className="text-center text-gray-400">Hành động</TableHead>
+                                    <TableHead className="text-sky-400">{tr("Tiêu đề Dataset")}</TableHead>
+                                    <TableHead className="text-gray-400">{tr("Người bán")}</TableHead>
+                                    <TableHead className="text-right text-gray-400">{tr("價格 (NT$)")}</TableHead>
+                                    <TableHead className="text-center text-gray-400">{tr("Trạng thái")}</TableHead>
+                                    <TableHead className="text-center text-gray-400">{tr("Hành động")}</TableHead>
                                 </TableRow>
                             </TableHeader>
 
@@ -204,7 +208,7 @@ export default function AdminDatasetPage() {
 
                     {datasets.length === 0 && (
                         <p className="text-center text-gray-500 mt-4">
-                            Không có dataset nào để hiển thị.
+                            {tr("Không có dataset nào để hiển thị.")}
                         </p>
                     )}
                 </CardContent>
@@ -215,32 +219,32 @@ export default function AdminDatasetPage() {
                 <DialogContent className="bg-gray-900 border-gray-700 text-white sm:max-w-lg">
                     <DialogHeader>
                         <DialogTitle className="text-sky-400 text-xl font-semibold">
-                            🧾 Chi tiết Dataset
+                            {tr("🧾 Chi tiết Dataset")}
                         </DialogTitle>
                         <DialogDescription className="text-gray-400">
-                            Thông tin chi tiết của dataset được chọn.
+                            {tr("Thông tin chi tiết của dataset được chọn.")}
                         </DialogDescription>
                     </DialogHeader>
 
                     {selectedDataset ? (
                         <div className="space-y-3 mt-3">
-                            <p><span className="text-gray-400">Tiêu đề: </span>{selectedDataset.title}</p>
-                            <p><span className="text-gray-400">Mô tả: </span>{selectedDataset.description || "Không có"}</p>
-                            <p><span className="text-gray-400">價格 / Giá (NT$): </span>NT$ {selectedDataset.price_vnd?.toLocaleString()} 元</p>
-                            <p><span className="text-gray-400">Người bán: </span>{selectedDataset.seller?.full_name || "N/A"}</p>
+                            <p><span className="text-gray-400">{tr("Tiêu đề:")} </span>{selectedDataset.title}</p>
+                            <p><span className="text-gray-400">{tr("Mô tả:")} </span>{selectedDataset.description || tr("Không có")}</p>
+                            <p><span className="text-gray-400">{tr("Giá (NT$):")} </span>NT$ {selectedDataset.price_vnd?.toLocaleString()} 元</p>
+                            <p><span className="text-gray-400">{tr("Người bán:")} </span>{selectedDataset.seller?.full_name || "N/A"}</p>
                             {selectedDataset.seller?.email && (
                                 <p><span className="text-gray-400">Email: </span>{selectedDataset.seller.email}</p>
                             )}
-                            <p><span className="text-gray-400">Danh mục: </span>{selectedDataset.category?.name || "Không có"}</p>
+                            <p><span className="text-gray-400">{tr("Danh mục:")} </span>{selectedDataset.category?.name || tr("Không có")}</p>
                             <p>
-                                <span className="text-gray-400">Trạng thái: </span>
+                                <span className="text-gray-400">{tr("Trạng thái:")} </span>
                                 <span className={selectedDataset.is_active ? "text-green-400" : "text-red-400"}>
                                     {selectedDataset.is_active ? "Active" : "Hidden"}
                                 </span>
                             </p>
                         </div>
                     ) : (
-                        <p className="text-gray-400 text-sm mt-4">Đang tải chi tiết...</p>
+                        <p className="text-gray-400 text-sm mt-4">{tr("Đang tải chi tiết...")}</p>
                     )}
                 </DialogContent>
             </Dialog>
