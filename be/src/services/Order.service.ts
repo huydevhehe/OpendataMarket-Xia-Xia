@@ -18,7 +18,7 @@ export const getAll = async (user: UserPayload) => {
 
   return await prisma.order.findMany({
     where,
-    include: { dataset: true, complaint: true, escrow: true },
+    include: { dataset: true, complaint: true, escrow: true, buyer: { select: { full_name: true } } },
     orderBy: { created_at: "desc" },
   });
 };

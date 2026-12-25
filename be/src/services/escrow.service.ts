@@ -144,8 +144,9 @@ export async function refundInTx(
       wallet_id: sellerWallet.wallet_id,
       type: WalletTxType.ESCROW_REFUND,
       status: WalletTxStatus.COMPLETED,
-      amount: -escrow.amount,
-      description: `Hoàn tiền cho buyer từ escrow order ${escrow.order_id}`,
+      // Tiền này đang ở phần giữ hộ, chưa từng vào số dư nên không trừ vào sổ
+      amount: 0,
+      description: `Đơn ${escrow.order_id} được hoàn cho người mua: NT$ ${escrow.amount} đang giữ hộ, không trừ vào số dư`,
       ref_order_id: escrow.order_id,
     },
   });

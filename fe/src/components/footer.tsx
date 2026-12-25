@@ -1,4 +1,6 @@
 "use client";
+import { apiError } from "@/lib/apiError";
+import api from "@/lib/axios";
 import { useEffect, useState } from "react";
 import { Brain, Facebook, Twitter, Linkedin, Github, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,14 +23,14 @@ export function Footer() {
   const { locale: language } = useLanguage();
 
   const productLinks = language === "zh-TW" ? [
-    { label: "熱門資料集", href: "#models" },
-    { label: "AI 智慧搜尋", href: "#models" },
+    { label: "熱門資料集", href: "/home#datasets" },
+    { label: "AI 智慧搜尋", href: "/home#datasets" },
     { label: "市集全覽", href: "/marketplace" },
     { label: "申請賣家資格", href: "/seller/register" },
     { label: "錢包與儲值", href: "/wallet" },
   ] : [
-    { label: "Bộ dữ liệu AI", href: "#models" },
-    { label: "Tìm kiếm bằng AI", href: "#models" },
+    { label: "Bộ dữ liệu AI", href: "/home#datasets" },
+    { label: "Tìm kiếm bằng AI", href: "/home#datasets" },
     { label: "Sàn giao dịch", href: "/marketplace" },
     { label: "Đăng ký Seller", href: "/seller/register" },
     { label: "Ví & Nạp tiền", href: "/wallet" },
@@ -68,17 +70,13 @@ export function Footer() {
     setMsg(null);
     setLoading(true);
     try {
-      const res = await fetch("/api/subscribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }), 
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.message || (language === "zh-TW" ? "訂閱失敗" : "Đăng ký thất bại"));
-      setMsg({ type: "ok", text: language === "zh-TW" ? "感謝訂閱！請留意您的電子信箱。" : "Đã gửi! Vui lòng kiểm tra hộp thư." });
+      await api.post("/contact/subscribe", { email });
+      // Thư cảm ơn chỉ gửi được khi đã cấu hình Gmail; không gửi được thì đăng ký vẫn đã lưu
+      fetch("/api/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) }).catch(() => {});
+      setMsg({ type: "ok", text: language === "zh-TW" ? "感謝訂閱！有新消息時我們會寄信通知您。" : "Đã ghi nhận! Có tin mới chúng tôi sẽ gửi email cho bạn." });
       setEmail("");
     } catch (err: any) {
-      setMsg({ type: "err", text: err?.message || (language === "zh-TW" ? "發生錯誤，請稍後重試。" : "Có lỗi, thử lại sau.") });
+      setMsg({ type: "err", text: apiError(err, language === "zh-TW" ? "發生錯誤，請稍後重試。" : "Có lỗi, thử lại sau.") });
     } finally {
       setLoading(false);
     }

@@ -168,7 +168,7 @@ export const vi: typeof zhTW = {
     sellerAction: "Phản hồi từ người bán",
     statusText: {
       PENDING: "Đang chờ xử lý",
-      SELLER_COMPENSATED: "Người bán đã gửi bù dữ liệu",
+      SELLER_COMPENSATED: "Người bán báo đã xử lý",
       SELLER_REFUND: "Người bán đồng ý hoàn tiền",
       ADMIN_REFUNDED: "Admin đã duyệt hoàn tiền toàn bộ",
       ADMIN_CLOSED: "Khiếu nại đã đóng",

@@ -1,5 +1,11 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
+import { useSubmitLock } from "@/hooks/useSubmitLock";
+import LoadError from "@/components/LoadError";
+import { getToken } from "@/lib/session";
+import { assetUrl } from "@/lib/apiBase";
 import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import { toast } from "sonner";
@@ -42,6 +48,7 @@ import {
 } from "lucide-react";
 
 export default function SellerMyDatasets() {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
     const params = useParams();
     const sellerId = params?.id as string;
     const [token, setToken] = useState<string | null>(null);
@@ -50,29 +57,30 @@ export default function SellerMyDatasets() {
 
 
     useEffect(() => {
-        const storedToken = localStorage.getItem("accessToken");
+        const storedToken = getToken();
         if (storedToken) setToken(storedToken);
     }, []);
 
-    const { data, isLoading, refetch } = useDatasetBySellerId(sellerId);
-    const datasets: Dataset[] = Array.isArray(data) ? data : (data as any)?.data || [];
+    const { data, isLoading, error, refetch } = useDatasetBySellerId(sellerId);
+    const datasets: Dataset[] = data ?? [];
 
     const deleteMutation = useDeleteDataset(token || "");
     const updateMutation = useUpdateDataset(token || "");
+    const lock = useSubmitLock();
 
     const handleDelete = async (id: string) => {
         if (!token) {
-            toast.error("Unauthorized");
+            toast.error(tr("Bạn cần đăng nhập để tiếp tục"));
             return;
         }
-        if (!confirm("Bạn có chắc muốn xóa dataset này không?")) return;
+        if (!confirm(tr("Bạn có chắc muốn xóa dataset này không?"))) return;
         try {
             await deleteMutation.mutateAsync(id);
-            toast.success("Dataset đã được xóa thành công.");
+            toast.success(tr("Dataset đã được xóa thành công."));
             refetch();
         } catch (err) {
             console.error(err);
-            toast.error(apiError(err, "Đã xảy ra lỗi khi xóa dataset."));
+            toast.error(apiError(err, tr("Đã xảy ra lỗi khi xóa dataset.")));
         }
     };
 
@@ -96,51 +104,44 @@ export default function SellerMyDatasets() {
             if ((editingDataset as any).file_data instanceof File)
                 formData.append("file_url", (editingDataset as any).file_data);
 
-            // ⚙️ Log kiểm tra
-            console.log("🧾 [EditDataset] FormData gửi lên backend:");
-            for (const [key, value] of formData.entries()) {
-                console.log(key, value instanceof File ? `[File] ${value.name}` : value);
-            }
-
             // 🚀 Gửi request update
             await updateMutation.mutateAsync({
                 id: editingDataset.dataset_id,
                 formData,
             });
 
-            toast.success("Dataset đã được cập nhật thành công!");
+            toast.success(tr("Dataset đã được cập nhật thành công!"));
             setEditingDataset(null);
             refetch();
         } catch (err: any) {
             console.error("❌ Lỗi khi cập nhật dataset:", err);
-            toast.error(err?.response?.data?.error || "Đã xảy ra lỗi khi cập nhật dataset!");
+            toast.error(apiError(err, tr("Đã xảy ra lỗi khi cập nhật dataset!")));
         }
     };
 
 
     if (isLoading) return (
         <div className="flex items-center justify-center py-20 text-gray-400">
-            <Loader2 className="animate-spin mr-2 h-6 w-6" /> Đang tải danh sách dataset...
+            <Loader2 className="animate-spin mr-2 h-6 w-6" /> {tr("Đang tải danh sách dataset...")}
         </div>
     );
 
     return (
         // ✨ ĐÃ BỎ background gradient ✨
-        <div className="space-y-6 p-6 min-h-screen">
-            <h2 className="flex items-center gap-3 text-4xl font-extrabold text-white pb-4 border-b border-slate-700/50">
-                <FolderKanban className="h-9 w-9 text-purple-400" /> My Datasets
+        <div className="space-y-6 md:p-6 min-h-screen">
+            <h2 className="flex items-center gap-3 text-2xl md:text-4xl font-extrabold text-white pb-4 border-b border-slate-700/50">
+                <FolderKanban className="h-9 w-9 text-purple-400" /> {tr("Dataset của tôi")}
             </h2>
-            {!datasets.length && (
+            {error && <LoadError error={error} onRetry={refetch} />}
+            {!error && !datasets.length && (
                 <div className="flex flex-col items-center justify-center py-20 text-gray-500">
                     <Package className="h-12 w-12 mb-4 text-gray-600" />
-                    <p className="text-lg">Người bán này chưa có dataset nào.</p>
+                    <p className="text-lg">{tr("Bạn chưa có dataset nào, bấm nút + để đăng.")}</p>
                 </div>
             )}
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
                 {datasets.map((d: Dataset) => {
-                    const imageUrl = d.thumbnail_url
-                        ? `http://localhost:3001${d.thumbnail_url}`
-                        : "/placeholder.png";
+                    const imageUrl = assetUrl(d.thumbnail_url);
 
                     return (
                         <Card
@@ -168,18 +169,20 @@ export default function SellerMyDatasets() {
 
                                 {/* ⚠️ ĐÃ SỬA: Thêm h-16 để cố định chiều cao của phần mô tả */}
                                 <p className="text-slate-300 text-sm leading-relaxed h-16 line-clamp-3">
-                                    {d.description || "Chưa có mô tả chi tiết cho dataset này."}
+                                    {d.description || tr("Chưa có mô tả chi tiết cho dataset này.")}
                                 </p>
 
                                 <div className="flex justify-between items-center text-base font-medium pt-2 border-t border-slate-800">
                                     <span className="text-green-400 flex items-center gap-1.5 font-bold">
                                         <DollarSign className="h-5 w-5 text-green-500" />
-                                        NT$ {d.price_vnd?.toLocaleString()} 元
+                                        NT$ {(d.price_vnd ?? 0).toLocaleString("zh-TW")} 元
                                     </span>
-                                    <span className="text-green-400 flex items-center gap-1.5 font-bold">
-                                        <HandCoins className="h-5 w-5 text-green-500" />
-                                        {d.price_eth?.toLocaleString()} ETH
-                                    </span>
+                                    {!!d.price_eth && (
+                                        <span className="text-green-400 flex items-center gap-1.5 font-bold">
+                                            <HandCoins className="h-5 w-5 text-green-500" />
+                                            {d.price_eth.toLocaleString()} ETH
+                                        </span>
+                                    )}
                                     <span
                                         className={`px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5
                                                 ${d.is_active
@@ -188,7 +191,7 @@ export default function SellerMyDatasets() {
                                             }`}
                                     >
                                         <Circle className={`h-2.5 w-2.5 fill-current ${d.is_active ? "text-green-400" : "text-red-400"}`} />
-                                        {d.is_active ? "Active" : "Inactive"}
+                                        {d.is_active ? tr("Đang bán") : tr("Đang ẩn")}
                                     </span>
                                 </div>
 
@@ -201,7 +204,7 @@ export default function SellerMyDatasets() {
                                             window.open(`/dataset/${d.dataset_id}`, "_blank")
                                         }
                                     >
-                                        <Eye className="h-5 w-5 mr-2" /> Xem
+                                        <Eye className="h-5 w-5 mr-2" /> {tr("Xem")}
                                     </Button>
 
                                     <Button
@@ -209,7 +212,7 @@ export default function SellerMyDatasets() {
                                         className="bg-purple-600 hover:bg-purple-700 text-white flex-1 rounded-xl shadow-md hover:shadow-lg transition-colors duration-200"
                                         onClick={() => setEditingDataset(d)}
                                     >
-                                        <Edit className="h-5 w-5 mr-2" /> Sửa
+                                        <Edit className="h-5 w-5 mr-2" /> {tr("Sửa")}
                                     </Button>
 
                                     <Button
@@ -220,7 +223,7 @@ export default function SellerMyDatasets() {
                                         onClick={() => handleDelete(d.dataset_id)}
                                     >
                                         {deleteMutation.isPending ? <Loader2 className="animate-spin h-5 w-5" /> : <Trash2 className="h-5 w-5 mr-2" />}
-                                        {deleteMutation.isPending ? "Đang xóa" : "Xóa"}
+                                        {deleteMutation.isPending ? tr("Đang xóa") : tr("Xóa")}
                                     </Button>
                                 </div>
                             </CardContent>
@@ -236,7 +239,7 @@ export default function SellerMyDatasets() {
                     <DialogContent className="max-w-xl bg-slate-800 border border-slate-700 rounded-2xl text-white p-6 shadow-2xl max-h-[90vh] overflow-hidden flex flex-col">
                         <DialogHeader className="pb-4 border-b border-slate-700/60 flex-shrink-0">
                             <DialogTitle className="flex items-center gap-2 text-3xl font-bold text-purple-400">
-                                <Edit className="h-7 w-7" /> Sửa Dataset
+                                <Edit className="h-7 w-7" /> {tr("Sửa Dataset")}
                             </DialogTitle>
                         </DialogHeader>
 
@@ -246,7 +249,7 @@ export default function SellerMyDatasets() {
                             {editingDataset.thumbnail_url && (
                                 <div className="w-full h-48 rounded-lg overflow-hidden relative border border-slate-700/60 shadow-inner">
                                     <img
-                                        src={`http://localhost:3001${editingDataset.thumbnail_url}`}
+                                        src={assetUrl(editingDataset.thumbnail_url)}
                                         alt={editingDataset.title}
                                         className="w-full h-full object-cover"
                                         onError={(e) => (e.currentTarget.src = "/placeholder.png")}
@@ -256,10 +259,10 @@ export default function SellerMyDatasets() {
 
                             {/* Text fields */}
                             <div>
-                                <label className="block text-slate-400 text-sm font-medium mb-1">Tiêu đề</label>
+                                <label className="block text-slate-400 text-sm font-medium mb-1">{tr("Tiêu đề")}</label>
                                 <div className="relative">
                                     <Input
-                                        placeholder="Tiêu đề dataset"
+                                        placeholder={tr("Tiêu đề dataset")}
                                         value={editingDataset.title}
                                         className="pl-10 bg-slate-900 border-slate-700 text-white placeholder:text-slate-500 rounded-lg focus:ring-2 focus:ring-purple-600 focus:border-transparent"
                                         onChange={(e) =>
@@ -271,17 +274,17 @@ export default function SellerMyDatasets() {
                             </div>
                             {/* Mô tả (Description) đã được làm rộng hơn */}
                             <div>
-                                <label className="block text-slate-400 text-sm font-medium mb-1">Mô tả</label>
+                                <label className="block text-slate-400 text-sm font-medium mb-1">{tr("Mô tả")}</label>
                                 <div className="relative">
                                     <textarea // ✨ Thay thế <Input> bằng <textarea> ✨
-                                        placeholder="Mô tả chi tiết"
+                                        placeholder={tr("Mô tả chi tiết")}
                                         rows={4} // ✨ Thêm thuộc tính rows để đặt chiều cao 4 dòng ✨
                                         value={editingDataset.description || ""}
                                         className="
                                             w-full pl-3 pr-3 py-2 
                                             bg-slate-900 border-slate-700 text-white placeholder:text-slate-500 
                                             rounded-lg focus:ring-2 focus:ring-purple-600 focus:border-transparent 
-                                            resize-none // Không cho phép kéo giãn bằng chuột
+                                            resize-none
                                         "
                                         onChange={(e) =>
                                             setEditingDataset(prev => prev ? { ...prev, description: e.target.value } : prev)
@@ -292,11 +295,11 @@ export default function SellerMyDatasets() {
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-slate-400 text-sm font-medium mb-1">價格 / Giá (NT$)</label>
+                                    <label className="block text-slate-400 text-sm font-medium mb-1">{tr("Giá (NT$)")}</label>
                                     <div className="relative">
                                         <Input
                                             type="number"
-                                            placeholder="NT$ 價格"
+                                            placeholder={tr("NT$ 價格")}
                                             value={editingDataset.price_vnd || 0}
                                             className="pl-10 bg-slate-900 border-slate-700 text-white placeholder:text-slate-500 rounded-lg focus:ring-2 focus:ring-purple-600 focus:border-transparent"
                                             onChange={(e) =>
@@ -307,11 +310,11 @@ export default function SellerMyDatasets() {
                                     </div>
                                 </div>
                                 <div>
-                                    <label className="block text-slate-400 text-sm font-medium mb-1">Giá (ETH)</label>
+                                    <label className="block text-slate-400 text-sm font-medium mb-1">{tr("Giá (ETH)")}</label>
                                     <div className="relative">
                                         <Input
                                             type="number"
-                                            placeholder="Giá ETH"
+                                            placeholder={tr("Giá ETH")}
                                             value={editingDataset.price_eth || 0}
                                             className="pl-10 bg-slate-900 border-slate-700 text-white placeholder:text-slate-500 rounded-lg focus:ring-2 focus:ring-purple-600 focus:border-transparent"
                                             onChange={(e) =>
@@ -324,7 +327,7 @@ export default function SellerMyDatasets() {
                             </div>
                             {/* Upload Thumbnail */}
                             <div>
-                                <label className="block text-slate-400 text-sm font-medium mb-1">Cập nhật Thumbnail</label>
+                                <label className="block text-slate-400 text-sm font-medium mb-1">{tr("Cập nhật ảnh bìa")}</label>
                                 <Input
                                     type="file"
                                     accept="image/*"
@@ -337,7 +340,7 @@ export default function SellerMyDatasets() {
 
                             {/* Upload Dataset File */}
                             <div>
-                                <label className="block text-slate-400 text-sm font-medium mb-1">Cập nhật File Dataset</label>
+                                <label className="block text-slate-400 text-sm font-medium mb-1">{tr("Cập nhật File Dataset")}</label>
                                 <Input
                                     type="file"
                                     accept=".csv,.zip,.json"
@@ -354,9 +357,9 @@ export default function SellerMyDatasets() {
                                 <div className="flex items-center gap-3 text-base font-medium text-slate-300">
                                     <CheckSquare className="h-5 w-5 text-purple-500" />
                                     {/* Chỉ hiển thị trạng thái hiện tại */}
-                                    <span className="font-semibold text-slate-200">Trạng thái:</span>
+                                    <span className="font-semibold text-slate-200">{tr("Trạng thái:")}</span>
                                     <span className={editingDataset.is_active ? "text-green-400" : "text-red-400"}>
-                                        {editingDataset.is_active ? "Active (Hiển thị công khai)" : "Hidden (Không hiển thị)"}
+                                        {editingDataset.is_active ? tr("Đang bán (Hiển thị công khai)") : tr("Đang ẩn (Không hiển thị)")}
                                     </span>
                                 </div>
 
@@ -388,11 +391,11 @@ export default function SellerMyDatasets() {
                             {/* Display related info read-only */}
                             <div className="mt-5 text-sm text-slate-400 space-y-2 p-4 bg-slate-900 rounded-lg border border-slate-700 shadow-inner">
                                 {/* ✨ DÙNG ICON Layers THAY CHO Category ✨ */}
-                                <div className="flex items-center gap-2"><Layers className="h-4 w-4 text-slate-500" /> <span className="font-semibold">Category:</span> {editingDataset.category?.name || "N/A"}</div>
-                                <div className="flex items-center gap-2"><User className="h-4 w-4 text-slate-500" /> <span className="font-semibold">Seller:</span> {editingDataset.seller?.full_name || "N/A"}</div>
-                                <div className="flex items-center gap-2"><Tag className="h-4 w-4 text-slate-500" /> <span className="font-semibold">Tags:</span> {editingDataset.tags?.map(t => t.name).join(", ") || "N/A"}</div>
-                                <div className="flex items-center gap-2"><Calendar className="h-4 w-4 text-slate-500" /> <span className="font-semibold">Created at:</span> {new Date(editingDataset.created_at).toLocaleString()}</div>
-                                <div className="flex items-center gap-2"><Calendar className="h-4 w-4 text-slate-500" /> <span className="font-semibold">Updated at:</span> {new Date(editingDataset.updated_at).toLocaleString()}</div>
+                                <div className="flex items-center gap-2"><Layers className="h-4 w-4 text-slate-500" /> <span className="font-semibold">{tr("Danh mục:")}</span> {editingDataset.category?.name || "N/A"}</div>
+                                <div className="flex items-center gap-2"><User className="h-4 w-4 text-slate-500" /> <span className="font-semibold">{tr("Người bán:")}</span> {editingDataset.seller?.full_name || "N/A"}</div>
+                                <div className="flex items-center gap-2"><Tag className="h-4 w-4 text-slate-500" /> <span className="font-semibold">{tr("Tags:")}</span> {editingDataset.tags?.map(t => t.name).join(", ") || "N/A"}</div>
+                                <div className="flex items-center gap-2"><Calendar className="h-4 w-4 text-slate-500" /> <span className="font-semibold">{tr("Tạo lúc:")}</span> {new Date(editingDataset.created_at).toLocaleString()}</div>
+                                <div className="flex items-center gap-2"><Calendar className="h-4 w-4 text-slate-500" /> <span className="font-semibold">{tr("Cập nhật lúc:")}</span> {new Date(editingDataset.updated_at).toLocaleString()}</div>
                             </div>
                         </div>
 
@@ -403,15 +406,15 @@ export default function SellerMyDatasets() {
                                 className="bg-transparent border-slate-600 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg px-6 py-3 transition-colors duration-200"
                                 onClick={() => setEditingDataset(null)}
                             >
-                                Huỷ bỏ
+                                {tr("Huỷ bỏ")}
                             </Button>
                             <Button
                                 className="bg-gradient-to-r from-purple-600 to-blue-500 hover:from-purple-700 hover:to-blue-600 text-white rounded-lg px-6 py-3 shadow-lg transition-all duration-200 flex items-center gap-2"
-                                onClick={handleSave}
+                                onClick={() => lock(handleSave)}
                                 disabled={updateMutation.isPending}
                             >
                                 {updateMutation.isPending ? <Loader2 className="animate-spin h-5 w-5" /> : <Edit className="h-5 w-5" />}
-                                {updateMutation.isPending ? "Đang lưu..." : "Lưu thay đổi"}
+                                {updateMutation.isPending ? tr("Đang lưu...") : tr("Lưu thay đổi")}
                             </Button>
                         </div>
                     </DialogContent>

@@ -1,5 +1,7 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { SendHorizonal, Loader2 } from "lucide-react";
@@ -17,10 +19,11 @@ export default function ChatInput({
     sendMessage,
     isSending,
 }: ChatInputProps) {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
     return (
         <div className="p-4 bg-slate-900 border-t border-slate-800 flex items-center gap-3 flex-shrink-0">
             <Input
-                placeholder="Nhập tin nhắn..."
+                placeholder={tr("Nhập tin nhắn...")}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && sendMessage()}

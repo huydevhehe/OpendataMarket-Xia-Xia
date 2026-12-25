@@ -1,5 +1,6 @@
 import { WalletTxType, WalletTxStatus } from "@prisma/client";
 import prisma from "../utils/prisma";
+import { transferCode } from "./wallet.service";
 import { badRequest, conflict, notFound, toPositiveInt } from "../utils/httpError";
 
 const MIN_DEPOSIT = 100;
@@ -26,7 +27,7 @@ export const createDepositRequest = async (userId: string, rawAmount: unknown) =
 };
 
 export const getPendingDeposits = async () => {
-  return prisma.walletTransaction.findMany({
+  const pending = await prisma.walletTransaction.findMany({
     where: {
       type: WalletTxType.DEPOSIT,
       status: WalletTxStatus.PENDING,
@@ -40,6 +41,7 @@ export const getPendingDeposits = async () => {
     },
     orderBy: { created_at: "desc" },
   });
+  return pending.map((p) => ({ ...p, transfer_code: transferCode(p.wallet.user_id) }));
 };
 
 // Chỉ DEPOSIT đang PENDING mới đổi được trạng thái, và chỉ một request thắng

@@ -1,35 +1,44 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Send, Mail, User } from "lucide-react";
+import { toast } from "sonner";
+import api from "@/lib/axios";
+import { apiError } from "@/lib/apiError";
+import { useSubmitLock } from "@/hooks/useSubmitLock";
 
 export default function ContactPage() {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
     const [name, setName] = useState("");
     const [email, setEmail] = useState("");
     const [message, setMessage] = useState("");
     const [loading, setLoading] = useState(false);
     const [submitted, setSubmitted] = useState(false);
 
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setLoading(true);
+    const lock = useSubmitLock();
 
-        try {
-            // TODO: gửi dữ liệu đến backend
-            console.log({ name, email, message });
-            await new Promise((r) => setTimeout(r, 1000)); // mock API call
-            setSubmitted(true);
-            setName("");
-            setEmail("");
-            setMessage("");
-        } catch (err) {
-            console.error(err);
-        } finally {
-            setLoading(false);
-        }
+    const handleSubmit = (e: React.FormEvent) => {
+        e.preventDefault();
+        lock(async () => {
+            setLoading(true);
+            setSubmitted(false);
+            try {
+                await api.post("/contact", { name, email, message });
+                setSubmitted(true);
+                setName("");
+                setEmail("");
+                setMessage("");
+            } catch (err) {
+                toast.error(apiError(err, tr("Chưa gửi được tin nhắn, vui lòng thử lại.")));
+            } finally {
+                setLoading(false);
+            }
+        });
     };
 
     return (
@@ -43,10 +52,10 @@ export default function ContactPage() {
                         </div>
                     </div>
                     <h1 className="text-3xl sm:text-4xl font-bold mb-2 gradient-text">
-                        Liên hệ với chúng tôi
+                        {tr("Liên hệ với chúng tôi")}
                     </h1>
                     <p className="text-gray-400 text-base sm:text-lg">
-                        Bạn có thắc mắc, góp ý hay muốn hợp tác? Hãy điền thông tin bên dưới và chúng tôi sẽ liên hệ sớm nhất.
+                        {tr("Bạn có thắc mắc, góp ý hay muốn hợp tác? Hãy điền thông tin bên dưới và chúng tôi sẽ liên hệ sớm nhất.")}
                     </p>
                 </div>
 
@@ -54,7 +63,7 @@ export default function ContactPage() {
                 <div className="bg-slate-900/80 backdrop-blur-md p-8 rounded-2xl shadow-lg">
                     {submitted && (
                         <div className="mb-6 p-4 bg-green-600 text-white rounded-lg text-center">
-                            Cảm ơn bạn! Chúng tôi đã nhận được thông tin của bạn.
+                            {tr("Cảm ơn bạn! Chúng tôi đã nhận được thông tin của bạn.")}
                         </div>
                     )}
 
@@ -64,10 +73,11 @@ export default function ContactPage() {
                             <Input
                                 id="name"
                                 type="text"
-                                placeholder="Họ và tên"
+                                placeholder={tr("Họ và tên")}
                                 value={name}
                                 onChange={(e) => setName(e.target.value)}
                                 required
+                                maxLength={100}
                                 className="pl-10 bg-slate-800 border-gray-600 focus:border-purple-500"
                             />
                         </div>
@@ -81,17 +91,19 @@ export default function ContactPage() {
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
                                 required
+                                maxLength={100}
                                 className="pl-10 bg-slate-800 border-gray-600 focus:border-purple-500"
                             />
                         </div>
 
                         <Textarea
                             id="message"
-                            placeholder="Nhập tin nhắn của bạn..."
+                            placeholder={tr("Nhập tin nhắn của bạn...")}
                             value={message}
                             onChange={(e) => setMessage(e.target.value)}
                             required
                             rows={5}
+                            maxLength={4000}
                             className="bg-slate-800 border-gray-600 focus:border-purple-500"
                         />
 
@@ -101,7 +113,7 @@ export default function ContactPage() {
                             disabled={loading}
                         >
                             <Send className="h-4 w-4" />
-                            {loading ? "Đang gửi..." : "Gửi tin nhắn"}
+                            {loading ? tr("Đang gửi...") : tr("Gửi tin nhắn")}
                         </Button>
                     </form>
                 </div>

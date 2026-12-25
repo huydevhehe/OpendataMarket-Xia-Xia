@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import { tr } from "@/lib/i18n";
+import React, { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/auth/useAuth";
 import { FaUser, FaLock } from "react-icons/fa";
 import { useLanguage } from "@/context/LanguageContext";
@@ -19,6 +20,13 @@ export default function LoginForm() {
     const [error, setError] = useState<string | null>(null);
 
     const { login, loginLoading } = useAuth();
+
+    // Bị khoá giữa chừng thì được đưa về đây kèm ?reason=locked
+    useEffect(() => {
+        if (new URLSearchParams(window.location.search).get("reason") === "locked") {
+            setError(tr("Tài khoản của bạn đã bị khoá. Vui lòng liên hệ quản trị viên để được hỗ trợ."));
+        }
+    }, []);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -79,7 +87,10 @@ export default function LoginForm() {
                     </div>
 
                     {error && (
-                        <p className="text-red-400 text-sm text-center">{error}</p>
+                        <p role="alert" className="rounded-xl border border-red-500/50 bg-red-500/10 px-4 py-3 text-red-300 text-sm text-center">
+                            {error}{" "}
+                            <a href="/contact" className="underline">{tr("Liên hệ")}</a>
+                        </p>
                     )}
 
                     <button

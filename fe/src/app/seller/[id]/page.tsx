@@ -21,8 +21,6 @@ export default function SellerDashboardPage() {
     useAuthGuard(["seller", "admin"]); // chặn chưa đăng nhập hoặc không đúng role
     const [tab, setTab] = useState("datasets");
 
-    const SIDEBAR_WIDTH_CLASS = "w-64";
-
     return (
         <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 text-white overflow-x-hidden">
             <div className="relative z-0">
@@ -30,12 +28,10 @@ export default function SellerDashboardPage() {
                 <div className="flex">
 
                     {/* Sidebar cố định bên trái */}
-                    <div className={`fixed top-0 left-0 h-screen ${SIDEBAR_WIDTH_CLASS} z-10`}>
-                        <SellerSidebar currentTab={tab} onSelectTab={setTab} />
-                    </div>
+                    <SellerSidebar currentTab={tab} onSelectTab={setTab} />
 
                     {/* Main content */}
-                    <main className={`flex-1 p-6 ml-64 hidden-scrollbar`}>
+                    <main className="flex-1 min-w-0 p-4 pt-20 md:p-6 md:ml-64 hidden-scrollbar">
 
                         {tab === "datasets" && <SellerDatasetPage />}
                         {tab === "orders" && <SellerOrderPage />}

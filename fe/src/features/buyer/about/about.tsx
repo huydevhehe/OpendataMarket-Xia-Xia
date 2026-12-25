@@ -1,5 +1,7 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
 import { Brain } from "lucide-react";
 import { motion } from "framer-motion";
 
@@ -15,6 +17,7 @@ const fadeIn = {
 };
 
 export default function AboutPage() {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
     return (
         <div className="min-h-screen text-gray-200 py-24 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
 
@@ -48,28 +51,27 @@ export default function AboutPage() {
         bg-gradient-to-r from-[#E947FF] to-[#9B4DFF]
         text-transparent bg-clip-text
     ">
-        Về OpenDataMarket
+        {tr("Về OpenDataMarket")}
     </h1>
 
     {/* Subtitle */}
     <p className="text-gray-300 text-lg max-w-4xl mx-auto text-center">
-        Một nền tảng giao dịch dữ liệu phi tập trung, hướng đến sự minh bạch, an toàn và thúc đẩy sáng tạo cho 
-        cộng đồng AI Việt Nam.
+        {tr("Một nền tảng giao dịch dữ liệu phi tập trung, hướng đến sự minh bạch, an toàn và thúc đẩy sáng tạo cho cộng đồng AI Việt Nam.")}
     </p>
 </motion.div>
 
 
                 {/* WHY CHOOSE US */}
                 <motion.section variants={fadeUp} className="mb-28 text-center">
-                    <h2 className="text-3xl font-semibold mb-8">Tại sao chọn OpenDataMarket?</h2>
+                    <h2 className="text-3xl font-semibold mb-8">{tr("Tại sao chọn OpenDataMarket?")}</h2>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 mt-10">
 
                         {[
-                            "Minh bạch & an toàn dữ liệu",
-                            "Tích hợp AI hỗ trợ thông minh",
-                            "Cộng đồng phát triển chất lượng",
-                            "Quy trình giao dịch đơn giản – nhanh chóng"
+                            tr("Minh bạch & an toàn dữ liệu"),
+                            tr("Tích hợp AI hỗ trợ thông minh"),
+                            tr("Cộng đồng phát triển chất lượng"),
+                            tr("Quy trình giao dịch đơn giản – nhanh chóng")
                         ].map((text, i) => (
                             <motion.div
                                 key={i}
@@ -85,7 +87,7 @@ export default function AboutPage() {
 
              {/* MISSION */}
 <motion.section variants={fadeUp} className="mb-24">
-    <h2 className="text-3xl font-semibold mb-6">Sứ mệnh của chúng tôi</h2>
+    <h2 className="text-3xl font-semibold mb-6">{tr("Sứ mệnh của chúng tôi")}</h2>
 
     <p className="
         text-gray-300 
@@ -95,12 +97,9 @@ export default function AboutPage() {
         mx-auto 
         text-justify
     ">
-        OpenDataMarket được xây dựng với mục tiêu tạo ra một hệ sinh thái dữ liệu mở, nơi mọi cá nhân và doanh nghiệp 
-        có thể dễ dàng tiếp cận, chia sẻ và khai thác dữ liệu một cách minh bạch, an toàn và hiệu quả. Chúng tôi tin rằng 
-        dữ liệu là nền tảng quan trọng thúc đẩy đổi mới sáng tạo trong lĩnh vực trí tuệ nhân tạo và các ngành công nghệ tương lai.
+        {tr("OpenDataMarket được xây dựng với mục tiêu tạo ra một hệ sinh thái dữ liệu mở, nơi mọi cá nhân và doanh nghiệp có thể dễ dàng tiếp cận, chia sẻ và khai thác dữ liệu một cách minh bạch, an toàn và hiệu quả. Chúng tôi tin rằng dữ liệu là nền tảng quan trọng thúc đẩy đổi mới sáng tạo trong lĩnh vực trí tuệ nhân tạo và các ngành công nghệ tương lai.")}
         <br /><br />
-        Sứ mệnh của chúng tôi là kết nối cộng đồng phát triển, nhà nghiên cứu và doanh nghiệp thông qua các bộ dữ liệu 
-        chất lượng cao, chuẩn hóa và dễ sử dụng, góp phần thúc đẩy sự phát triển bền vững của AI tại Việt Nam.
+        {tr("Sứ mệnh của chúng tôi là kết nối cộng đồng phát triển, nhà nghiên cứu và doanh nghiệp thông qua các bộ dữ liệu chất lượng cao, chuẩn hóa và dễ sử dụng, góp phần thúc đẩy sự phát triển bền vững của AI tại Việt Nam.")}
     </p>
 </motion.section>
 

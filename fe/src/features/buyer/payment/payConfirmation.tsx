@@ -1,5 +1,8 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
+import { getToken } from "@/lib/session";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useDatasetById } from "@/hooks/dataset/useDataset";
@@ -10,8 +13,10 @@ import { generateBankRef } from "@/lib/generateBankRef";
 import { PaymentMethod } from "@/types";
 import { toast } from "sonner";
 import { apiError } from "@/lib/apiError";
+import { useSubmitLock } from "@/hooks/useSubmitLock";
 
 export default function PaymentConfirmationPage() {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
   const searchParams = useSearchParams();
   const router = useRouter();
   const datasetId = searchParams.get("dataset_id") as string;
@@ -22,16 +27,17 @@ export default function PaymentConfirmationPage() {
   const [token, setToken] = useState<string>("");
 
   useEffect(() => {
-    const stored = localStorage.getItem("accessToken");
+    const stored = getToken();
     if (stored) setToken(stored);
   }, []);
 
   const createOrder = useCreateOrder(token);
+  const lock = useSubmitLock();
 
   if (isLoading)
-    return <p className="text-center mt-10 text-white">Đang tải dữ liệu...</p>;
+    return <p className="text-center mt-10 text-white">{tr("Đang tải dữ liệu...")}</p>;
   if (isError || !dataset)
-    return <p className="text-center mt-10 text-red-400">Không tìm thấy dataset.</p>;
+    return <p className="text-center mt-10 text-red-400">{tr("Không tìm thấy dataset.")}</p>;
 
   const currentDataset = dataset;
 
@@ -40,7 +46,7 @@ export default function PaymentConfirmationPage() {
   // click confirm
   const handleConfirm = async () => {
     if (!token) {
-      toast.error("Bạn cần đăng nhập để tiếp tục");
+      toast.error(tr("Bạn cần đăng nhập để tiếp tục"));
       router.push("/login");
       return;
     }
@@ -55,13 +61,14 @@ export default function PaymentConfirmationPage() {
         bank_ref: bankRef,
       });
 
-      toast.success("Đã thanh toán bằng ví thành công!");
+      toast.success(tr("Đã thanh toán bằng ví thành công!"));
       router.push(
         `/dataset/payment-confirmation/waiting?ref=${bankRef}`
       );
+      return true; // giữ khoá nút tới khi chuyển trang
     } catch (err: any) {
       console.log(err);
-      toast.error(apiError(err, "Lỗi tạo đơn hàng, vui lòng thử lại"));
+      toast.error(apiError(err, tr("Lỗi tạo đơn hàng, vui lòng thử lại")));
     }
   };
 
@@ -72,32 +79,32 @@ export default function PaymentConfirmationPage() {
         {/* Header */}
         <CardHeader className="border-b border-gray-700/50 p-6 text-center bg-gray-900/50">
           <CardTitle className="text-3xl font-extrabold text-white tracking-wide">
-            重要購買須知 (重要注意事項)
+            {tr("重要購買須知 (重要注意事項)")}
           </CardTitle>
           <p className="text-gray-400 text-sm mt-2">
-            付款前請詳閱以下數位商品交易條款。
+            {tr("付款前請詳閱以下數位商品交易條款。")}
           </p>
         </CardHeader>
 
         {/* Content */}
         <CardContent className="space-y-6 p-8 text-gray-300 leading-relaxed">
 
-          <h2 className="text-xl text-white font-semibold">1. 資料集購買條款</h2>
+          <h2 className="text-xl text-white font-semibold">{tr("1. 資料集購買條款")}</h2>
           <ul className="list-disc pl-6 space-y-2 text-sm">
-            <li>您同意資料集屬於數位內容商品，購買後若無重大瑕疵恕不隨意退貨。</li>
-            <li>系統設有 3 天託管代管機制 (Escrow)，賣家需於託管期過後方能提領營收。</li>
-            <li>請務必在購買前確認資料集名稱、規格、樣本資料與賣家評價。</li>
-            <li>若遇欺詐、格式損毀或資料不符，您可於代管期間內向管理員提出申訴。</li>
+            <li>{tr("您同意資料集屬於數位內容商品，購買後若無重大瑕疵恕不隨意退貨。")}</li>
+            <li>{tr("系統設有 3 天託管代管機制 (Escrow)，賣家需於託管期過後方能提領營收。")}</li>
+            <li>{tr("請務必在購買前確認資料集名稱、規格、樣本資料與賣家評價。")}</li>
+            <li>{tr("若遇欺詐、格式損毀或資料不符，您可於代管期間內向管理員提出申訴。")}</li>
           </ul>
 
-          <h2 className="text-xl text-white font-semibold pt-4">2. 付款注意事項</h2>
+          <h2 className="text-xl text-white font-semibold pt-4">{tr("2. 付款注意事項")}</h2>
           <ul className="list-disc pl-6 space-y-2 text-sm">
-            <li>點擊「同意條款並付款」後，系統將為您建立交易訂單。</li>
-            <li>您可以透過錢包餘額直接支付，或使用台灣 Pay / 跨行轉帳儲值錢包完成交易。</li>
-            <li>完成交易後，系統將自動授權您的帳號立即下載資料集檔案。</li>
+            <li>{tr("點擊「同意條款並付款」後，系統將為您建立交易訂單。")}</li>
+            <li>{tr("您可以透過錢包餘額直接支付，或使用台灣 Pay / 跨行轉帳儲值錢包完成交易。")}</li>
+            <li>{tr("完成交易後，系統將自動授權您的帳號立即下載資料集檔案。")}</li>
           </ul>
 
-          <h2 className="text-xl text-white font-semibold pt-4">您正在購買的資料集</h2>
+          <h2 className="text-xl text-white font-semibold pt-4">{tr("您正在購買的資料集")}</h2>
           <div className="bg-gray-900/40 p-4 rounded-lg border border-gray-700 flex justify-between items-center">
             <div>
               <p className="font-bold text-white text-lg">{currentDataset.title}</p>
@@ -112,11 +119,11 @@ export default function PaymentConfirmationPage() {
 
           <div className="pt-6">
             <Button
-              onClick={handleConfirm}
-              disabled={createOrder.isPending}
+              onClick={() => lock(handleConfirm)}
+              disabled={createOrder.isPending || createOrder.isSuccess}
               className="w-full py-4 bg-gradient-to-r from-purple-600 to-blue-600 hover:opacity-90 rounded-full text-white font-bold text-lg transition-all duration-300 shadow-xl"
             >
-              {createOrder.isPending ? "處理中 (Processing)..." : "我同意上述條款，立即建立訂單"}
+              {createOrder.isPending ? tr("處理中 (Processing)...") : tr("我同意上述條款，立即建立訂單")}
             </Button>
           </div>
         </CardContent>

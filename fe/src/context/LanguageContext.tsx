@@ -3,8 +3,9 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { zhTW } from "@/locales/zh-TW";
 import { vi } from "@/locales/vi";
+import { setActiveLocale, type Locale } from "@/lib/i18n";
 
-export type Locale = "zh-TW" | "vi";
+export type { Locale };
 
 type LanguageContextType = {
   locale: Locale;
@@ -32,6 +33,13 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       setLocaleState(saved);
     }
   }, []);
+
+  // Đặt ngay khi vẽ để tr() trong các component con dùng đúng ngôn ngữ
+  setActiveLocale(locale);
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
 
   const setLocale = (l: Locale) => {
     setLocaleState(l);

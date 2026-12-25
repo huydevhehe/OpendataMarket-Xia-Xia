@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getMessagesByConversation } from "@/services/chatService";
 import { getSocket } from "@/lib/socket";
+import { mergeMessage } from "@/lib/chatMessages";
 import type { Message } from "@/types";
 
 export const useMessages = (conversationId: string, token: string) => {
@@ -24,7 +25,7 @@ export const useMessages = (conversationId: string, token: string) => {
             if (msg.conversation_id !== conversationId) return;
             qc.setQueryData<Message[]>(
                 ["chat_messages", conversationId],
-                (old = []) => [...old, msg]
+                (old = []) => mergeMessage(old, msg)
             );
         };
 
@@ -32,10 +33,7 @@ export const useMessages = (conversationId: string, token: string) => {
             if (msg.conversation_id !== conversationId) return;
             qc.setQueryData<Message[]>(
                 ["chat_messages", conversationId],
-                (old = []) => {
-                    // Nếu đã có optimistic record với content giống, có thể thay thế
-                    return [...old, msg];
-                }
+                (old = []) => mergeMessage(old, msg)
             );
         };
 

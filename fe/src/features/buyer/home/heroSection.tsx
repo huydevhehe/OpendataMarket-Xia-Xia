@@ -1,11 +1,14 @@
 "use client";
 // components/ui/hero-section.tsx
 
-import { Rocket, Play } from "lucide-react";
+import { Rocket, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { motion } from "framer-motion";
+import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
+import { useActiveDatasets } from "@/hooks/dataset/useDataset";
+import { marketStats } from "@/lib/datasetStats";
 
 // Animation variants giống file Hero bạn gửi
 const fadeUp = {
@@ -20,15 +23,19 @@ const fadeUp = {
 export function HeroSection() {
   const { locale: language } = useLanguage();
 
+  // Số liệu thật tính từ các dataset đang bán; chưa tải được thì để gạch ngang
+  const { data: datasets } = useActiveDatasets();
+  const market = marketStats(datasets ?? []);
+  const show = (value: string | number | null) => (datasets && value !== null ? String(value) : "—");
   const stats = [
-    { value: "1,250+", label: language === "zh-TW" ? "精選資料集" : "Datasets" },
-    { value: "50,000+", label: language === "zh-TW" ? "會員用戶" : "Người dùng" },
-    { value: "1M+", label: language === "zh-TW" ? "累計下載量" : "Lượt tải" },
-    { value: "99%", label: language === "zh-TW" ? "滿意度好評" : "Hài lòng" },
+    { value: show(datasets?.length ?? null), label: language === "zh-TW" ? "精選資料集" : "Datasets" },
+    { value: show(market.sellers), label: language === "zh-TW" ? "認證賣家" : "Người bán" },
+    { value: show(market.purchases), label: language === "zh-TW" ? "累計購買次數" : "Lượt mua" },
+    { value: show(market.rating === null ? null : `${market.rating.toFixed(1)} / 5`), label: language === "zh-TW" ? "平均評分" : "Đánh giá trung bình" },
   ];
 
-  const scrollToModels = () => {
-    const element = document.querySelector("#models");
+  const scrollToDatasets = () => {
+    const element = document.querySelector("#datasets");
     element?.scrollIntoView({ behavior: "smooth" });
   };
 
@@ -97,21 +104,23 @@ export function HeroSection() {
           custom={0.2} // delay nhẹ sau heading
         >
           <Button
-            onClick={scrollToModels}
+            asChild
             size="lg"
             className="bg-gradient-to-r from-purple-500 to-pink-500 hover:shadow-purple-500/40 hover:scale-105 transition-all duration-300 px-8 py-4 text-lg cursor-pointer"
           >
-            <Rocket className="mr-2 h-5 w-5" />
-            {language === "zh-TW" ? "立即探索市集" : "Khám phá ngay"}
+            <Link href="/marketplace">
+              <Rocket className="mr-2 h-5 w-5" />
+              {language === "zh-TW" ? "立即探索市集" : "Khám phá ngay"}
+            </Link>
           </Button>
           <Button
             variant="outline"
             size="lg"
-            onClick={scrollToModels}
+            onClick={scrollToDatasets}
             className="border border-purple-500/30 text-purple-300 hover:bg-purple-500/10 transition-all duration-300 px-8 py-4 text-lg cursor-pointer rounded-lg"
           >
-            <Play className="mr-2 h-5 w-5" />
-            {language === "zh-TW" ? "精選推薦" : "Xem demo"}
+            <Star className="mr-2 h-5 w-5" />
+            {language === "zh-TW" ? "精選推薦" : "Dataset nổi bật"}
           </Button>
         </motion.div>
 

@@ -1,9 +1,15 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
+import { getToken } from "@/lib/session";
+import { API_BASE } from "@/lib/apiBase";
 import { useEffect, useState, useCallback } from "react";
 import { useParams } from "next/navigation";
 import io, { Socket } from "socket.io-client";
 import { decodeToken } from "@/lib/decodeToken";
+import { mergeMessage } from "@/lib/chatMessages";
+import LoadError from "@/components/LoadError";
 import ChatHeader from "../components/ChatHeader";
 import MessageList from "../components/MessageList";
 import ChatInput from "../components/ChatInput";
@@ -18,6 +24,7 @@ interface Message {
 }
 
 export default function ChatPage() {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
     const { id: conversationId } = useParams<{ id: string }>();
 
     const [socket, setSocket] = useState<Socket | null>(null);
@@ -34,9 +41,10 @@ export default function ChatPage() {
     const [sellerId, setSellerId] = useState("");
 
     const [isLoading, setIsLoading] = useState(true);
+    const [loadError, setLoadError] = useState<unknown>(null);
 
     const token =
-        typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
+        getToken();
 
     // ==========================
     // FETCH MESSAGES + PARTNER INFO
@@ -45,9 +53,10 @@ export default function ChatPage() {
         if (!token || !conversationId) return;
 
         setIsLoading(true);
+        setLoadError(null);
         try {
             const res = await fetch(
-                `http://localhost:3001/chat/conversations/${conversationId}/messages`,
+                `${API_BASE}/chat/conversations/${conversationId}/messages`,
                 { headers: { Authorization: `Bearer ${token}` } }
             );
 
@@ -61,14 +70,17 @@ export default function ChatPage() {
                 // --- THÊM MỚI: lấy buyer / seller từ conversationInfo ---
                 const convo = json.conversationInfo;
                 if (convo) {
-                    setBuyerName(convo.buyer?.full_name || "Buyer");
-                    setSellerName(convo.seller?.full_name || "Seller");
+                    setBuyerName(convo.buyer?.full_name || tr("Buyer"));
+                    setSellerName(convo.seller?.full_name || tr("Seller"));
                     setBuyerId(convo.buyer?.user_id || "");
                     setSellerId(convo.seller?.user_id || "");
                 }
+            } else {
+                setLoadError(json);
             }
         } catch (err) {
             console.error("❌ Lỗi tải tin nhắn:", err);
+            setLoadError(err);
         } finally {
             setIsLoading(false);
         }
@@ -85,7 +97,7 @@ export default function ChatPage() {
 
         fetchMessages();
 
-        const s = io("http://localhost:3001", {
+        const s = io(API_BASE, {
             auth: { token },
             transports: ["websocket"],
         });
@@ -93,15 +105,13 @@ export default function ChatPage() {
 
         const handleReceiveMessage = (msg: Message) => {
             if (msg.conversation_id === conversationId) {
-                setMessages((prev) => [...prev, msg]);
+                setMessages((prev) => mergeMessage(prev, msg));
             }
         };
 
         const handleMessageSent = (msg: Message) => {
             if (msg.conversation_id === conversationId) {
-                setMessages((prev) =>
-                    prev.filter((m) => !m.is_pending).concat(msg)
-                );
+                setMessages((prev) => mergeMessage(prev, msg));
                 setIsSending(false);
             }
         };
@@ -153,6 +163,7 @@ export default function ChatPage() {
             />
 
             {/* ---- DANH SÁCH TIN NHẮN ---- */}
+            {!!loadError && <LoadError error={loadError} onRetry={fetchMessages} />}
             <MessageList
                 messages={messages}
                 currentUserId={currentUserId}

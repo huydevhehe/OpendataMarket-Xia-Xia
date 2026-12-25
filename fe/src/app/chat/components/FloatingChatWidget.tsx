@@ -1,10 +1,15 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
+import { getToken } from "@/lib/session";
+import { API_BASE } from "@/lib/apiBase";
 import { useEffect, useState, useRef } from "react";
 import io, { Socket } from "socket.io-client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { X, Loader2, SendHorizonal } from "lucide-react";
+import { chatText, mergeMessage } from "@/lib/chatMessages";
 import { decodeToken } from "@/lib/decodeToken";
 
 interface Message {
@@ -26,6 +31,7 @@ export default function FloatingChatWidget({
     partnerName,
     onClose,
 }: FloatingChatWidgetProps) {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
     const [socket, setSocket] = useState<Socket | null>(null);
     const [messages, setMessages] = useState<Message[]>([]);
     const [input, setInput] = useState("");
@@ -34,14 +40,14 @@ export default function FloatingChatWidget({
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
     const token =
-        typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
+        getToken();
 
     // 🧩 Fetch tin nhắn cũ
     useEffect(() => {
         if (!conversationId || !token) return;
         const fetchMessages = async () => {
             const res = await fetch(
-                `http://localhost:3001/chat/conversations/${conversationId}/messages`,
+                `${API_BASE}/chat/conversations/${conversationId}/messages`,
                 { headers: { Authorization: `Bearer ${token}` } }
             );
             const json = await res.json();
@@ -57,7 +63,7 @@ export default function FloatingChatWidget({
     useEffect(() => {
         if (!token) return;
 
-        const s = io("http://localhost:3001", {
+        const s = io(API_BASE, {
             auth: { token },
             transports: ["websocket"],
         });
@@ -65,13 +71,13 @@ export default function FloatingChatWidget({
 
         s.on("receive_message", (msg: Message) => {
             if (msg.conversation_id === conversationId) {
-                setMessages((prev) => [...prev, msg]);
+                setMessages((prev) => mergeMessage(prev, msg));
             }
         });
 
         s.on("message_sent", (msg: Message) => {
             if (msg.conversation_id === conversationId) {
-                setMessages((prev) => [...prev, msg]);
+                setMessages((prev) => mergeMessage(prev, msg));
                 setIsSending(false);
             }
         });
@@ -99,7 +105,7 @@ export default function FloatingChatWidget({
     };
 
     return (
-        <div className="fixed bottom-6 right-6 w-[380px] h-[520px] bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl flex flex-col overflow-hidden z-[100] animate-in slide-in-from-bottom duration-300">
+        <div className="fixed bottom-6 right-6 w-[380px] max-w-[calc(100vw-3rem)] h-[520px] max-h-[80vh] bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl flex flex-col overflow-hidden z-[100] animate-in slide-in-from-bottom duration-300">
             {/* Header */}
             <div className="flex items-center justify-between p-3 bg-slate-800 border-b border-slate-700">
                 <div className="font-semibold text-purple-400">{partnerName}</div>
@@ -115,7 +121,7 @@ export default function FloatingChatWidget({
             <div className="flex-1 overflow-y-auto p-3 space-y-2">
                 {messages.length === 0 && (
                     <p className="text-gray-500 text-center mt-10 text-sm">
-                        Chưa có tin nhắn nào
+                        {tr("Chưa có tin nhắn nào")}
                     </p>
                 )}
 
@@ -131,7 +137,7 @@ export default function FloatingChatWidget({
                                 : "bg-slate-700 text-gray-100"
                                 }`}
                         >
-                            {msg.content}
+                            {chatText(msg.content)}
                         </div>
                     </div>
                 ))}
@@ -141,7 +147,7 @@ export default function FloatingChatWidget({
             {/* Input */}
             <div className="p-3 border-t border-slate-700 bg-slate-800 flex items-center gap-2">
                 <Input
-                    placeholder="Nhập tin nhắn..."
+                    placeholder={tr("Nhập tin nhắn...")}
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && sendMessage()}

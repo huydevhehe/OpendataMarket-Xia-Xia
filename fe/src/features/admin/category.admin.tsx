@@ -1,5 +1,9 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
+import LoadError from "@/components/LoadError";
+import { getToken } from "@/lib/session";
 import { useState } from "react";
 import {
     useCategories,
@@ -14,7 +18,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import Cookies from "js-cookie";
 import { Skeleton } from "@/components/ui/skeleton"; // Thêm Skeleton cho hiệu ứng tải
 
 // Tùy chỉnh màu sắc và hiệu ứng cho UI hiện đại
@@ -25,10 +28,11 @@ const SAVE_COLOR = "bg-green-500 hover:bg-green-600 transition-colors duration-2
 const CANCEL_COLOR = "hover:bg-gray-700 transition-colors duration-200 text-gray-400";
 
 export default function CategoryManager() {
-    const token = Cookies.get("accessToken") || localStorage.getItem("accessToken") || "";
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
+    const token = getToken();
 
     // fetch danh mục
-    const { data: categories, isLoading } = useCategories();
+    const { data: categories, isLoading, error, refetch } = useCategories();
 
     // mutations (token truyền như hook của ngài)
     const createMutation = useCreateCategory(token);
@@ -44,40 +48,40 @@ export default function CategoryManager() {
 
     // Thêm category
     const handleAdd = async () => {
-        if (!name.trim()) return toast.warning("Tên danh mục không được để trống!");
+        if (!name.trim()) return toast.warning(tr("Tên danh mục không được để trống!"));
         try {
             await createMutation.mutateAsync({ name, description });
             setName("");
             setDescription("");
-            toast.success("Thêm danh mục thành công! ✅");
+            toast.success(tr("Thêm danh mục thành công! ✅"));
         } catch (err) {
-            toast.error(apiError(err, "Lỗi khi thêm danh mục! Vui lòng thử lại."));
+            toast.error(apiError(err, tr("Lỗi khi thêm danh mục! Vui lòng thử lại.")));
         }
     };
 
     // Cập nhật category
     const handleUpdate = async (category_id: string) => {
-        if (!editingName.trim()) return toast.warning("Tên không được để trống!");
+        if (!editingName.trim()) return toast.warning(tr("Tên không được để trống!"));
         try {
             await updateMutation.mutateAsync({
                 id: category_id,
                 data: { name: editingName, description: editingDescription },
             });
             setEditingId(null);
-            toast.success("Cập nhật danh mục thành công! 💾");
+            toast.success(tr("Cập nhật danh mục thành công! 💾"));
         } catch (err) {
-            toast.error(apiError(err, "Lỗi khi cập nhật! Vui lòng thử lại."));
+            toast.error(apiError(err, tr("Lỗi khi cập nhật! Vui lòng thử lại.")));
         }
     };
 
     // Xóa category
     const handleDelete = async (category_id: string) => {
-        if (!confirm("Ngài có chắc muốn xóa danh mục này? Hành động này không thể hoàn tác.")) return;
+        if (!confirm(tr("Ngài có chắc muốn xóa danh mục này? Hành động này không thể hoàn tác."))) return;
         try {
             await deleteMutation.mutateAsync(category_id);
-            toast.success("Xóa danh mục thành công! 🗑️");
+            toast.success(tr("Xóa danh mục thành công! 🗑️"));
         } catch (err) {
-            toast.error(apiError(err, "Không thể xóa danh mục này! Vui lòng kiểm tra ràng buộc."));
+            toast.error(apiError(err, tr("Không thể xóa danh mục này! Vui lòng kiểm tra ràng buộc.")));
         }
     };
 
@@ -119,7 +123,7 @@ export default function CategoryManager() {
             {/* Header */}
             <div className="flex justify-between items-center border-b border-gray-700 pb-4">
                 <h1 className="text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-blue-600">
-                    QUẢN LÝ DANH MỤC DỮ LIỆU
+                    {tr("QUẢN LÝ DANH MỤC DỮ LIỆU")}
                 </h1>
             </div>
 
@@ -127,20 +131,20 @@ export default function CategoryManager() {
             <Card className="bg-gray-800 border-gray-700 shadow-2xl transition-all duration-300 hover:shadow-sky-900/50">
                 <CardHeader>
                     <CardTitle className="text-xl font-semibold text-sky-400 flex items-center">
-                        <Plus className="w-5 h-5 mr-2" /> Thêm Danh Mục Mới
+                        <Plus className="w-5 h-5 mr-2" /> {tr("Thêm Danh Mục Mới")}
                     </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <Input
-                            placeholder="Tên danh mục (ví dụ: Công Nghệ, Tài Chính)..."
+                            placeholder={tr("Tên danh mục (ví dụ: Công Nghệ, Tài Chính)...")}
                             value={name}
                             onChange={(e) => setName(e.target.value)}
                             className="bg-gray-700 text-white border-gray-600 focus:ring-sky-500 focus:border-sky-500 transition-colors"
                             disabled={createMutation.isPending}
                         />
                         <Input
-                            placeholder="Mô tả ngắn (tùy chọn)..."
+                            placeholder={tr("Mô tả ngắn (tùy chọn)...")}
                             value={description}
                             onChange={(e) => setDescription(e.target.value)}
                             className="bg-gray-700 text-white border-gray-600 focus:ring-sky-500 focus:border-sky-500 transition-colors"
@@ -151,9 +155,9 @@ export default function CategoryManager() {
                             className={`${PRIMARY_COLOR} font-bold flex items-center`}
                             disabled={createMutation.isPending || !name.trim()}
                         >
-                            {createMutation.isPending ? 'Đang thêm...' : (
+                            {createMutation.isPending ? tr("Đang thêm...") : (
                                 <>
-                                    <Plus className="w-4 h-4 mr-1" /> Thêm Danh Mục
+                                    <Plus className="w-4 h-4 mr-1" /> {tr("Thêm Danh Mục")}
                                 </>
                             )}
                         </Button>
@@ -163,11 +167,13 @@ export default function CategoryManager() {
 
 
             {/* List of Categories */}
-            <h2 className="text-2xl font-semibold text-gray-200 pt-4">Danh Sách Hiện Có</h2>
+            <h2 className="text-2xl font-semibold text-gray-200 pt-4">{tr("Danh Sách Hiện Có")}</h2>
             <Card className="bg-gray-800 border-gray-700">
                 <CardContent className="pt-6">
                     {isLoading ? (
                         <CategorySkeleton />
+                    ) : error ? (
+                        <LoadError error={error} onRetry={refetch} />
                     ) : categories?.length ? (
                         <div className="space-y-3">
                             {categories.map((cat: any, idx: number) => (
@@ -187,14 +193,14 @@ export default function CategoryManager() {
                                                 value={editingName}
                                                 onChange={(e) => setEditingName(e.target.value)}
                                                 className="bg-gray-800 text-white border-gray-600 focus:ring-green-500"
-                                                placeholder="Tên danh mục"
+                                                placeholder={tr("Tên danh mục")}
                                             />
                                             <Textarea
                                                 value={editingDescription}
                                                 onChange={(e) => setEditingDescription(e.target.value)}
                                                 className="bg-gray-800 text-white border-gray-600 focus:ring-green-500"
                                                 rows={2}
-                                                placeholder="Mô tả chi tiết (tùy chọn)"
+                                                placeholder={tr("Mô tả chi tiết (tùy chọn)")}
                                             />
                                             <div className="flex gap-2 pt-1">
                                                 <Button
@@ -203,7 +209,7 @@ export default function CategoryManager() {
                                                     className={SAVE_COLOR}
                                                     disabled={updateMutation.isPending}
                                                 >
-                                                    <Save className="w-4 h-4 mr-1" /> {updateMutation.isPending ? 'Đang lưu...' : 'Lưu Thay Đổi'}
+                                                    <Save className="w-4 h-4 mr-1" /> {updateMutation.isPending ? tr("Đang lưu...") : tr("Lưu Thay Đổi")}
                                                 </Button>
                                                 <Button
                                                     size="sm"
@@ -211,7 +217,7 @@ export default function CategoryManager() {
                                                     onClick={cancelEditing}
                                                     className={CANCEL_COLOR}
                                                 >
-                                                    <X className="w-4 h-4 mr-1" /> Hủy
+                                                    <X className="w-4 h-4 mr-1" /> {tr("Hủy")}
                                                 </Button>
                                             </div>
                                         </div>
@@ -256,7 +262,7 @@ export default function CategoryManager() {
                         </div>
                     ) : (
                         <p className="text-gray-500 py-4 text-center">
-                            Hiện chưa có danh mục nào được tạo. Hãy thêm danh mục đầu tiên!
+                            {tr("Hiện chưa có danh mục nào được tạo. Hãy thêm danh mục đầu tiên!")}
                         </p>
                     )}
                 </CardContent>

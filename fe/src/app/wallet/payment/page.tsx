@@ -1,7 +1,10 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
+import { getToken } from "@/lib/session";
+import { API_BASE, assetUrl } from "@/lib/apiBase";
 import { useSearchParams, useRouter } from "next/navigation";
-import { useState, Suspense } from "react";
+import { useEffect, useState, Suspense } from "react";
 import axios from "axios";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
@@ -10,8 +13,10 @@ import { ArrowLeft, CheckCircle2, Copy, Info, Smartphone } from "lucide-react";
 import Navbar from "@/components/navBar";
 import Background from "@/components/background";
 import { useLanguage } from "@/context/LanguageContext";
+import { apiError } from "@/lib/apiError";
+import { copyText } from "@/lib/copyText";
+import { useSubmitLock } from "@/hooks/useSubmitLock";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
 
 function PaymentContent() {
   const { t } = useLanguage();
@@ -19,11 +24,39 @@ function PaymentContent() {
   const router = useRouter();
   const amount = searchParams.get("amount") || "0";
   const [loading, setLoading] = useState(false);
+  const [hasQr, setHasQr] = useState(false);
+  const [transferCode, setTransferCode] = useState<string | null>(null); // mã riêng của từng người, để admin biết ai chuyển
+  const [codeError, setCodeError] = useState<string | null>(null);
+  const lock = useSubmitLock();
+  const qrUrl = assetUrl("/upload/qr-code.png");
+
+  const loadTransferCode = async () => {
+    const token = getToken();
+    if (!token) return setCodeError(tr("Vui lòng đăng nhập."));
+    setCodeError(null);
+    try {
+      const res = await axios.get<{ transfer_code: string }>(`${API_BASE}/wallet/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setTransferCode(res.data.transfer_code);
+    } catch (err) {
+      setCodeError(apiError(err, tr("Không lấy được mã chuyển khoản, vui lòng thử lại.")));
+    }
+  };
+
+  useEffect(() => {
+    loadTransferCode();
+    // Sàn chưa đặt ảnh QR thì chỉ hiện tài khoản ngân hàng, không để ảnh vỡ
+    const probe = new Image();
+    probe.onload = () => setHasQr(true);
+    probe.src = qrUrl;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleConfirm = async () => {
-    const token = localStorage.getItem("accessToken");
+    const token = getToken();
     if (!token) {
-      toast.error("請先登入 / Vui lòng đăng nhập.");
+      toast.error(tr("Vui lòng đăng nhập."));
       return;
     }
 
@@ -38,16 +71,17 @@ function PaymentContent() {
       );
       toast.success(t("wallet.waitingAdminApprove"));
       router.push("/wallet");
+      return true;
     } catch (error: any) {
-      toast.error(error.response?.data?.error || "發送失敗，請稍後再試 / Gửi thất bại.");
+      toast.error(apiError(error, tr("Gửi thất bại.")));
     } finally {
       setLoading(false);
     }
   };
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
-    toast.success("已複製 / Đã sao chép: " + text);
+  const copyToClipboard = async (text: string) => {
+    if (await copyText(text)) toast.success(tr("Đã sao chép: {0}", text));
+    else toast.error(tr("Trình duyệt không cho sao chép, vui lòng chọn và chép tay."));
   };
 
   return (
@@ -74,10 +108,11 @@ function PaymentContent() {
 
           <div className="p-6 space-y-6">
             {/* QR Code Section */}
+            {hasQr && (
             <div className="flex flex-col items-center space-y-3">
               <div className="bg-white p-4 rounded-2xl shadow-2xl border-4 border-emerald-500/30">
                 <img
-                  src="/upload/qr-code.png"
+                  src={qrUrl}
                   alt="Taiwan Pay QR Code"
                   className="w-56 h-56 object-contain"
                 />
@@ -86,6 +121,7 @@ function PaymentContent() {
                 {t("wallet.scanQrNotice")}
               </p>
             </div>
+            )}
 
             {/* Thông tin chuyển khoản ngân hàng Đài Loan */}
             <div className="space-y-3 bg-slate-950/70 p-5 rounded-xl border border-slate-800 text-sm">
@@ -122,11 +158,19 @@ function PaymentContent() {
               <div className="flex justify-between items-center">
                 <span className="text-gray-400">{t("wallet.transferNote")}:</span>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono font-bold text-amber-400">ODM{amount}</span>
-                  <Copy
-                    className="w-4 h-4 text-gray-400 cursor-pointer hover:text-white transition"
-                    onClick={() => copyToClipboard(`ODM${amount}`)}
-                  />
+                  {codeError ? (
+                    <button type="button" onClick={loadTransferCode} className="text-right text-red-300 underline">
+                      {codeError}
+                    </button>
+                  ) : (
+                    <>
+                      <span className="font-mono font-bold text-amber-400">{transferCode ?? "…"}</span>
+                      <Copy
+                        className="w-4 h-4 text-gray-400 cursor-pointer hover:text-white transition"
+                        onClick={() => transferCode && copyToClipboard(transferCode)}
+                      />
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -134,14 +178,14 @@ function PaymentContent() {
             <div className="flex items-start gap-3 p-3.5 bg-blue-500/10 border border-blue-500/20 rounded-xl">
               <Info className="w-5 h-5 text-blue-400 shrink-0 mt-0.5" />
               <p className="text-xs text-blue-100 leading-relaxed">
-                轉帳完成後，請點擊下方 <b>"確認已完成轉帳"</b> 按鈕。系統與管理員核對帳目後，款項將立即計入您的錢包餘額。
+                {tr("Nhớ ghi đúng nội dung chuyển khoản ở trên: đây là mã riêng của bạn, admin dựa vào đó để cộng tiền đúng người. Chuyển xong thì bấm nút bên dưới, số dư sẽ được cộng sau khi admin đối chiếu.")}
               </p>
             </div>
 
             <Button
               className="w-full h-12 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-base shadow-lg shadow-emerald-600/30 transition-all rounded-xl"
-              onClick={handleConfirm}
-              disabled={loading}
+              onClick={() => lock(handleConfirm)}
+              disabled={loading || !transferCode}
             >
               {loading ? t("nav.loading") : t("wallet.confirmTransferDone")}
             </Button>
@@ -153,8 +197,9 @@ function PaymentContent() {
 }
 
 export default function PaymentPage() {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
   return (
-    <Suspense fallback={<div className="min-h-screen bg-slate-950 flex items-center justify-center text-white">Đang tải...</div>}>
+    <Suspense fallback={<div className="min-h-screen bg-slate-950 flex items-center justify-center text-white">{tr("Đang tải...")}</div>}>
       <PaymentContent />
     </Suspense>
   );

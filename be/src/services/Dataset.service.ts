@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { UserPayload } from "../middleware/VerifyToken";
 import prisma from "../utils/prisma";
+import { deleteDatasetFiles } from "../utils/uploadFiles";
 import { badRequest, conflict, forbidden, notFound, optionalString, requireString } from "../utils/httpError";
 
 // Không trả thông tin ngân hàng của seller ở bất kỳ API dataset nào
@@ -9,6 +10,7 @@ const listInclude = {
   category: true,
   tags: true,
   reviews: { include: { buyer: { select: { full_name: true } } } },
+  _count: { select: { orders: { where: { status: "completed" } } } }, // số lượt mua thật
 } satisfies Prisma.DatasetInclude;
 
 const parsePrice = (value: unknown, field: string, integer: boolean) => {
@@ -145,11 +147,16 @@ const findOwned = async (id: string, user: UserPayload) => {
 
 // ✏️ Update dataset (seller chỉ update dataset của mình, admin update tất cả)
 export const update = async (id: string, user: UserPayload, body: any, files: FileFields) => {
-  await findOwned(id, user);
-  return await prisma.dataset.update({
+  const before = await findOwned(id, user);
+  const updated = await prisma.dataset.update({
     where: { dataset_id: id },
     data: { ...parseDatasetInput(body, true), ...files },
   });
+  await deleteDatasetFiles([
+    files.file_url ? before.file_url : null,
+    files.thumbnail_url ? before.thumbnail_url : null,
+  ]);
+  return updated;
 };
 
 // 🗑 Xoá dataset: đã có người mua thì chỉ được ẩn
@@ -158,5 +165,7 @@ export const remove = async (id: string, user: UserPayload) => {
   if (dataset._count.orders > 0 || dataset._count.reviews > 0) {
     throw conflict("Dataset đã có đơn hàng, không thể xoá. Hãy chuyển sang trạng thái ẩn.");
   }
-  return await prisma.dataset.delete({ where: { dataset_id: id } });
+  const deleted = await prisma.dataset.delete({ where: { dataset_id: id } });
+  await deleteDatasetFiles([deleted.file_url, deleted.thumbnail_url]);
+  return deleted;
 };

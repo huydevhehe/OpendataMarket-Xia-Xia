@@ -1,4 +1,8 @@
 "use client";
+import { tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
+import { getToken } from "@/lib/session";
+import { API_BASE } from "@/lib/apiBase";
 import { motion } from "framer-motion";
 import { MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,16 +13,17 @@ interface Props {
 }
 
 export default function ChatWithSellerButton({ sellerId }: Props) {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
     // ChatWithSellerButton.tsx
     const handleChat = async () => {
-        const token = localStorage.getItem("accessToken");
+        const token = getToken();
         if (!token) {
-            toast.warning("⚠️ Bạn cần đăng nhập để chat với người bán!");
+            toast.warning(tr("⚠️ Bạn cần đăng nhập để chat với người bán!"));
             return;
         }
 
         try {
-            const res = await fetch(`http://localhost:3001/chat/conversations`, {
+            const res = await fetch(`${API_BASE}/chat/conversations`, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -31,10 +36,10 @@ export default function ChatWithSellerButton({ sellerId }: Props) {
             if (data?.data?.id) {
                 window.open(`/chat/${data.data.id}`, "_blank");
             } else {
-                toast.error("Không thể mở hội thoại với người bán.");
+                toast.error(tr("Không thể mở hội thoại với người bán."));
             }
         } catch (err) {
-            toast.error("Lỗi khi mở khung chat!");
+            toast.error(tr("Lỗi khi mở khung chat!"));
         }
     };
 
@@ -59,11 +64,11 @@ export default function ChatWithSellerButton({ sellerId }: Props) {
                 >
                     <MessageSquare className="w-5 h-5" />
                 </motion.div>
-                <span>Chat với người bán</span>
+                <span>{tr("Chat với người bán")}</span>
             </Button>
 
             <p className="text-center text-gray-400 text-xs mt-2 italic">
-                Mở khung chat riêng để trao đổi chi tiết hơn 💬
+                {tr("Mở khung chat riêng để trao đổi chi tiết hơn 💬")}
             </p>
         </motion.div>
     );

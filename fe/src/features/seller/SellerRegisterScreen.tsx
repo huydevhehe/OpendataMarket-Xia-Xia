@@ -1,6 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSubmitLock } from "@/hooks/useSubmitLock";
+import { apiError } from "@/lib/apiError";
+import { getToken } from "@/lib/session";
+import { API_BASE } from "@/lib/apiBase";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,7 +36,7 @@ export default function SellerRegisterScreen() {
   useEffect(() => {
     setIsClient(true);
     if (typeof window !== "undefined") {
-      setToken(localStorage.getItem("accessToken"));
+      setToken(getToken());
     }
   }, []);
 
@@ -52,6 +56,8 @@ export default function SellerRegisterScreen() {
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const lock = useSubmitLock();
+  const prefilled = useRef(false);
 
   // nếu không có token → đá về login
   useEffect(() => {
@@ -64,7 +70,9 @@ export default function SellerRegisterScreen() {
 
   // Prefill dữ liệu từ profile khi đã load xong
   useEffect(() => {
-    if (!profile) return;
+    // Chỉ điền sẵn một lần: hồ sơ tải lại (đổi cửa sổ rồi quay lại) không được đè lên chữ đang gõ
+    if (!profile || prefilled.current) return;
+    prefilled.current = true;
 
     setForm((prev) => ({
       ...prev,
@@ -89,9 +97,7 @@ export default function SellerRegisterScreen() {
       setForm((prev) => ({ ...prev, [field]: file }));
     };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
+  const handleSubmit = async () => {
     if (!profile) {
       return toast.error(language === "zh-TW" ? "找不到用戶資訊。" : "Không tìm thấy thông tin người dùng.");
     }
@@ -132,11 +138,11 @@ export default function SellerRegisterScreen() {
       }
     }
 
-    if (!profile.bank_name || !profile.bank_user_name || !profile.bank_account) {
+    if (!form.bank_name.trim() || !form.bank_owner.trim() || !form.bank_account.trim()) {
       return toast.error(
         language === "zh-TW"
-          ? "請先於「個人檔案」頁面完善您的台灣銀行帳號資訊後再申請賣家。"
-          : "Vui lòng cập nhật đầy đủ thông tin ngân hàng trong trang Hồ sơ trước khi đăng ký Seller."
+          ? "請完整填寫撥款銀行、戶名與帳號。"
+          : "Vui lòng nhập đầy đủ ngân hàng, tên chủ tài khoản và số tài khoản nhận tiền."
       );
     }
 
@@ -148,7 +154,7 @@ export default function SellerRegisterScreen() {
       fileForm.append("front_image", form.front_image);
       fileForm.append("back_image", form.back_image);
 
-      const uploadRes = await fetch("http://localhost:3001/seller-upload/images", {
+      const uploadRes = await fetch(`${API_BASE}/seller-upload/images`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
         body: fileForm,
@@ -156,14 +162,14 @@ export default function SellerRegisterScreen() {
 
       const uploadData = await uploadRes.json();
       if (!uploadRes.ok) {
-        throw new Error(uploadData.message || (language === "zh-TW" ? "證件照片上傳失敗。" : "Không thể upload ảnh證件."));
+        throw new Error(uploadData.message || (language === "zh-TW" ? "證件照片上傳失敗。" : "Không thể tải lên ảnh giấy tờ."));
       }
 
       const frontImageUrl = uploadData.front_image_url;
       const backImageUrl = uploadData.back_image_url;
 
       // 2️⃣ Gửi request Seller kèm URL ảnh thật
-      const res = await fetch("http://localhost:3001/seller/verification", {
+      const res = await fetch(`${API_BASE}/seller/verification`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -173,9 +179,9 @@ export default function SellerRegisterScreen() {
           full_name: form.full_name,
           phone_number: form.phone,
           id_number: trimmedId,
-          bank_name: profile.bank_name,
-          bank_user_name: profile.bank_user_name,
-          bank_account: profile.bank_account,
+          bank_name: form.bank_name.trim(),
+          bank_user_name: form.bank_owner.trim(),
+          bank_account: form.bank_account.trim(),
           shop_description: form.shop_description,
           front_image_url: frontImageUrl,
           back_image_url: backImageUrl,
@@ -193,9 +199,10 @@ export default function SellerRegisterScreen() {
           : "Đã gửi yêu cầu Seller, đang chờ AI và admin xét duyệt."
       );
       router.push("/profile");
+      return true;
     } catch (err: any) {
       console.error(err);
-      toast.error(err.message || (language === "zh-TW" ? "送出賣家申請時發生錯誤。" : "Lỗi khi gửi yêu cầu Seller."));
+      toast.error(apiError(err, (language === "zh-TW" ? "送出賣家申請時發生錯誤。" : "Lỗi khi gửi yêu cầu Seller.")));
     } finally {
       setIsSubmitting(false);
     }
@@ -244,7 +251,7 @@ export default function SellerRegisterScreen() {
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="space-y-8">
+        <form onSubmit={(e) => { e.preventDefault(); lock(handleSubmit); }} className="space-y-8">
           {/* Nhóm 1: thông tin cá nhân */}
           <div>
             <h2 className="text-lg font-semibold mb-3">
@@ -285,8 +292,8 @@ export default function SellerRegisterScreen() {
             </h2>
             <p className="text-xs text-gray-400 mb-2">
               {language === "zh-TW"
-                ? "撥款帳戶資料連動自您的個人檔案。如需更新請至「個人檔案」頁面修改。"
-                : "Thông tin dưới đây được lấy từ hồ sơ cá nhân. Nếu cần thay đổi, hãy chỉnh sửa tại trang Hồ sơ."}
+                ? "已自動帶入個人檔案中的帳戶資料，可直接修改。審核通過後，賣出款項將匯入此帳戶。"
+                : "Đã điền sẵn theo hồ sơ của bạn, sửa trực tiếp ở đây được. Tiền bán hàng sẽ chuyển vào tài khoản này."}
             </p>
             <div className="grid md:grid-cols-2 gap-4">
               <div>
@@ -295,8 +302,6 @@ export default function SellerRegisterScreen() {
                   placeholder="004 臺灣銀行"
                   value={form.bank_name}
                   onChange={handleChange("bank_name")}
-                  disabled
-                  className="bg-white/5 cursor-not-allowed"
                 />
               </div>
               <div>
@@ -305,8 +310,6 @@ export default function SellerRegisterScreen() {
                   placeholder={t("seller.fullName")}
                   value={form.bank_owner}
                   onChange={handleChange("bank_owner")}
-                  disabled
-                  className="bg-white/5 cursor-not-allowed"
                 />
               </div>
               <div className="md:col-span-2">
@@ -315,8 +318,6 @@ export default function SellerRegisterScreen() {
                   placeholder="004-xxxx-xxxxxx"
                   value={form.bank_account}
                   onChange={handleChange("bank_account")}
-                  disabled
-                  className="bg-white/5 cursor-not-allowed"
                 />
               </div>
             </div>

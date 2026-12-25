@@ -1,5 +1,10 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
+import { orderStatusLabel, paymentMethodLabel } from "@/lib/labels";
+import LoadError from "@/components/LoadError";
+import { getToken } from "@/lib/session";
 import { useEffect, useState } from "react";
 import { useOrders, useUpdateOrder } from "@/hooks/order/useOrder";
 import { useCreateTransaction } from "@/hooks/transaction/useTransaction";
@@ -10,14 +15,15 @@ import { toast } from "sonner";
 import { PaymentStatus, ConfirmStatus } from "@/types";
 
 export default function SellerOrdersPage() {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
     const [token, setToken] = useState<string>("");
 
     useEffect(() => {
-        const stored = localStorage.getItem("accessToken");
+        const stored = getToken();
         if (stored) setToken(stored);
     }, []);
 
-    const { data: orders, isLoading } = useOrders(token);
+    const { data: orders, isPending, error, refetch } = useOrders(token);
     const updateOrder = useUpdateOrder(token);
     const createTxn = useCreateTransaction(token);
 
@@ -45,10 +51,10 @@ export default function SellerOrdersPage() {
 
             await createTxn.mutateAsync(payload);
 
-            toast.success("✅ Đã xác nhận đơn hàng và tạo giao dịch thành công!");
+            toast.success(tr("✅ Đã xác nhận đơn hàng và tạo giao dịch thành công!"));
         } catch (err) {
             console.error("🔥 Lỗi khi xác nhận đơn hàng:", err);
-            toast.error("Lỗi khi xác nhận đơn hàng hoặc tạo giao dịch");
+            toast.error(tr("Lỗi khi xác nhận đơn hàng hoặc tạo giao dịch"));
         } finally {
             setLoadingId(null);
         }
@@ -74,20 +80,22 @@ export default function SellerOrdersPage() {
 
             await createTxn.mutateAsync(payload);
 
-            toast.warning("🚫 Đơn hàng bị huỷ và đã ghi nhận giao dịch thất bại!");
+            toast.warning(tr("🚫 Đơn hàng bị huỷ và đã ghi nhận giao dịch thất bại!"));
         } catch (err) {
             console.error("🔥 Lỗi khi huỷ đơn hàng:", err);
-            toast.error("Lỗi khi huỷ đơn hàng hoặc tạo giao dịch");
+            toast.error(tr("Lỗi khi huỷ đơn hàng hoặc tạo giao dịch"));
         } finally {
             setLoadingId(null);
         }
     };
 
-    if (isLoading)
-        return <p className="text-center text-gray-400 mt-10">Đang tải đơn hàng...</p>;
+    if (isPending)
+        return <p className="text-center text-gray-400 mt-10">{tr("Đang tải đơn hàng...")}</p>;
+
+    if (error) return <LoadError error={error} onRetry={refetch} />;
 
     if (!orders || orders.length === 0)
-        return <p className="text-center text-gray-400 mt-10">Chưa có đơn hàng nào.</p>;
+        return <p className="text-center text-gray-400 mt-10">{tr("Chưa có đơn hàng nào.")}</p>;
 
     const sortedOrders = [...orders].sort(
         (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
@@ -95,7 +103,7 @@ export default function SellerOrdersPage() {
 
     return (
         <div className="max-w-5xl mx-auto py-8 space-y-4">
-            <h1 className="text-2xl font-bold text-cyan-400 mb-6">📦 Đơn hàng của bạn</h1>
+            <h1 className="text-2xl font-bold text-cyan-400 mb-6">{tr("📦 Đơn hàng của bạn")}</h1>
 
             {sortedOrders.map((order: any) => (
                 <Card
@@ -104,7 +112,7 @@ export default function SellerOrdersPage() {
                 >
                     <CardHeader>
                         <CardTitle className="text-white flex justify-between items-center">
-                            <span>{order.dataset?.title || "Dataset không xác định"}</span>
+                            <span>{order.dataset?.title || tr("Dataset không xác định")}</span>
                             <Badge
                                 className={
                                     order.status === "pending"
@@ -114,24 +122,24 @@ export default function SellerOrdersPage() {
                                             : "bg-red-500/20 text-red-300"
                                 }
                             >
-                                {order.status}
+                                {orderStatusLabel(order.status)}
                             </Badge>
                         </CardTitle>
                     </CardHeader>
 
                     <CardContent className="text-gray-300 space-y-2">
                         <p className="text-sm text-blue-300">
-  Mã đơn hàng: {order.order_id}
+                            {tr("Mã đơn:")} <span className="font-mono">{order.order_id.substring(0, 8)}</span>
 </p>
 
                         <p>
-                            👤 Người mua:{" "}
-                            <strong>{order.buyer?.full_name || "Ẩn danh"}</strong>
+                            {tr("👤 Người mua:")}{" "}
+                            <strong>{order.buyer?.full_name || tr("Không rõ")}</strong>
                         </p>
-                        <p>💰 總金額 / Tổng tiền: NT$ {order.total_amount.toLocaleString()} 元</p>
-                        <p>📅 Ngày đặt: {new Date(order.created_at).toLocaleString()}</p>
-                        <p>🏦 Phương thức thanh toán: {order.payment_method}</p>
-                        <p>🔗 Mã giao dịch: {order.bank_ref || "—"}</p>
+                        <p>{tr("💰 Tổng tiền: NT$")} {order.total_amount.toLocaleString()} 元</p>
+                        <p>{tr("📅 Ngày đặt:")} {new Date(order.created_at).toLocaleString()}</p>
+                        <p>{tr("🏦 Phương thức thanh toán:")} {paymentMethodLabel(order.payment_method)}</p>
+                        <p>{tr("🔗 Mã giao dịch:")} {order.bank_ref || "—"}</p>
 
                         {order.status === "pending" && (
                             <div className="flex gap-3 pt-3">
@@ -143,8 +151,8 @@ export default function SellerOrdersPage() {
                                     className="bg-green-600 hover:bg-green-700"
                                 >
                                     {loadingId === order.order_id
-                                        ? "Đang xử lý..."
-                                        : "✅ Xác nhận"}
+                                        ? tr("Đang xử lý...")
+                                        : tr("✅ Xác nhận")}
                                 </Button>
 
                                 <Button
@@ -154,7 +162,7 @@ export default function SellerOrdersPage() {
                                     disabled={loadingId === order.order_id}
                                     className="bg-red-600 hover:bg-red-700"
                                 >
-                                    ❌ Huỷ
+                                    {tr("❌ Huỷ")}
                                 </Button>
                             </div>
                         )}

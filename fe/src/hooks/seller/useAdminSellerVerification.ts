@@ -2,6 +2,8 @@
 
 "use client";
 
+import { tr } from "@/lib/i18n";
+import { apiError } from "@/lib/apiError";
 import { useEffect, useState, useCallback } from "react";
 import {
   fetchAdminSellerRequests,
@@ -29,7 +31,7 @@ export function useAdminSellerVerification(
       setItems(data);
     } catch (err: any) {
       console.error(err);
-      setError(err.message || "Không thể tải danh sách yêu cầu Seller.");
+      setError(apiError(err, tr("Không thể tải danh sách yêu cầu Seller.")));
     } finally {
       setLoading(false);
     }

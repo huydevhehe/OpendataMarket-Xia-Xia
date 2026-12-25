@@ -1,5 +1,11 @@
 "use client";
 
+import { apiError } from "@/lib/apiError";
+import { tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
+import LoadError from "@/components/LoadError";
+import { getToken } from "@/lib/session";
+import { API_BASE } from "@/lib/apiBase";
 import { useEffect, useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -38,8 +44,10 @@ type WalletItem = {
 type AdjustMode = "add" | "sub";
 
 export default function WalletAdminFeature() {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
   const [items, setItems] = useState<WalletItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [actionId, setActionId] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
 
@@ -50,11 +58,10 @@ export default function WalletAdminFeature() {
   const [amountInput, setAmountInput] = useState<string>("0");
   const [note, setNote] = useState<string>("");
 
-  const apiBase = process.env.NEXT_PUBLIC_API_URL;
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      setToken(localStorage.getItem("accessToken"));
+      setToken(getToken());
     }
   }, []);
 
@@ -62,8 +69,9 @@ export default function WalletAdminFeature() {
     if (!token) return;
 
     setLoading(true);
+    setLoadError(null);
     try {
-      const res = await fetch(`${apiBase}/wallet`, {
+      const res = await fetch(`${API_BASE}/wallet`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -72,13 +80,13 @@ export default function WalletAdminFeature() {
 
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Không thể tải danh sách ví");
+        throw new Error(data.error || tr("Không thể tải danh sách ví"));
       }
 
       const data = (await res.json()) as WalletItem[];
       setItems(data);
     } catch (err: any) {
-      toast.error(err.message || "Lỗi tải danh sách ví");
+      setLoadError(err);
     } finally {
       setLoading(false);
     }
@@ -112,7 +120,7 @@ export default function WalletAdminFeature() {
 
     const raw = Number(amountInput.replace(/[^0-9.-]/g, ""));
     if (!raw || raw <= 0) {
-      toast.error("Số tiền phải > 0");
+      toast.error(tr("Số tiền phải > 0"));
       return;
     }
 
@@ -121,7 +129,7 @@ export default function WalletAdminFeature() {
     setActionId(selectedWallet.wallet_id);
 
     try {
-      const res = await fetch(`${apiBase}/wallet/admin/adjust`, {
+      const res = await fetch(`${API_BASE}/wallet/admin/adjust`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -137,15 +145,14 @@ export default function WalletAdminFeature() {
 
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Lỗi điều chỉnh số dư");
+        throw new Error(data.error || tr("Lỗi điều chỉnh số dư"));
       }
 
       const updated = (await res.json()) as WalletItem;
 
+      const done = adjustMode === "add" ? tr("Đã cộng") : tr("Đã trừ");
       toast.success(
-        `${
-          adjustMode === "add" ? "Đã cộng" : "Đã trừ"
-        } NT$ ${raw.toLocaleString()} 元. Số dư mới: NT$ ${updated.balance.toLocaleString()} 元.`,
+        tr("{0} NT$ {1} 元. Số dư mới: NT$ {2} 元.", done, raw.toLocaleString(), updated.balance.toLocaleString()),
       );
 
       setDialogOpen(false);
@@ -157,7 +164,7 @@ export default function WalletAdminFeature() {
       // reload danh sách để đồng bộ
       fetchWallets();
     } catch (err: any) {
-      toast.error(err.message || "Lỗi điều chỉnh số dư");
+      toast.error(apiError(err, tr("Lỗi điều chỉnh số dư")));
       setActionId(null);
     }
   };
@@ -174,10 +181,9 @@ export default function WalletAdminFeature() {
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h1 className="text-xl font-semibold">Quản lý ví người dùng</h1>
+            <h1 className="text-xl font-semibold">{tr("Quản lý ví người dùng")}</h1>
             <p className="text-sm text-muted-foreground">
-              Xem số dư ví và điều chỉnh thủ công (cộng / trừ tiền) cho từng
-              tài khoản.
+              {tr("Xem số dư ví và điều chỉnh thủ công (cộng / trừ tiền) cho từng tài khoản.")}
             </p>
           </div>
           <Button
@@ -189,7 +195,7 @@ export default function WalletAdminFeature() {
             {loading ? (
               <Loader2 className="w-4 h-4 animate-spin" />
             ) : (
-              "Tải lại"
+              tr("Tải lại")
             )}
           </Button>
         </div>
@@ -198,9 +204,11 @@ export default function WalletAdminFeature() {
           <div className="flex justify-center py-16">
             <Loader2 className="w-8 h-8 animate-spin" />
           </div>
+        ) : loadError ? (
+          <LoadError error={loadError} onRetry={fetchWallets} />
         ) : items.length === 0 ? (
           <Card className="p-6 text-center text-sm text-muted-foreground">
-            Chưa có ví nào trong hệ thống.
+            {tr("Chưa có ví nào trong hệ thống.")}
           </Card>
         ) : (
           <div className="space-y-3">
@@ -212,7 +220,7 @@ export default function WalletAdminFeature() {
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <span className="font-medium text-sm">
-                      {w.user.full_name || "Không rõ tên"}
+                      {w.user.full_name || tr("Không rõ tên")}
                     </span>
                     <Badge className={roleColor[w.user.role]}>
                       {w.user.role}
@@ -223,13 +231,13 @@ export default function WalletAdminFeature() {
                     <span className="font-mono">{w.user.user_id}</span>
                   </p>
                   <p className="text-sm">
-                    可用餘額 / Số dư:{" "}
+                    {tr("Số dư:")}{" "}
                     <span className="font-semibold text-emerald-400">
                       NT$ {w.balance.toLocaleString()} 元
                     </span>
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    代管中資金 / Tiền treo:{" "}
+                    {tr("Tiền treo:")}{" "}
                     <span className="font-semibold">
                       NT$ {w.pending_balance.toLocaleString()} 元
                     </span>
@@ -243,7 +251,7 @@ export default function WalletAdminFeature() {
                     onClick={() => openAdjustDialog(w, "add")}
                     disabled={actionId === w.wallet_id}
                   >
-                    Cộng tiền
+                    {tr("Cộng tiền")}
                   </Button>
                   <Button
                     size="sm"
@@ -251,7 +259,7 @@ export default function WalletAdminFeature() {
                     onClick={() => openAdjustDialog(w, "sub")}
                     disabled={actionId === w.wallet_id}
                   >
-                    Trừ tiền
+                    {tr("Trừ tiền")}
                   </Button>
                 </div>
               </Card>
@@ -265,15 +273,13 @@ export default function WalletAdminFeature() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
-              {adjustMode === "add" ? "Cộng tiền ví (NT$)" : "Trừ tiền ví (NT$)"}
+              {adjustMode === "add" ? tr("Cộng tiền ví (NT$)") : tr("Trừ tiền ví (NT$)")}
             </DialogTitle>
             <DialogDescription>
               {selectedWallet
-                ? `Tài khoản: ${
-                    selectedWallet.user.full_name ||
+                ? tr("Tài khoản: {0}", selectedWallet.user.full_name ||
                     selectedWallet.user.email ||
-                    selectedWallet.user.user_id
-                  }`
+                    selectedWallet.user.user_id)
                 : ""}
             </DialogDescription>
           </DialogHeader>
@@ -282,19 +288,19 @@ export default function WalletAdminFeature() {
             <div className="space-y-4">
               <div className="text-sm">
                 <p>
-                  當前餘額 / Số dư hiện tại:{" "}
+                  {tr("Số dư hiện tại:")}{" "}
                   <span className="font-semibold text-emerald-400">
                     NT$ {selectedWallet.balance.toLocaleString()} 元
                   </span>
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  代管中資金 / Tiền đang treo: NT$ {selectedWallet.pending_balance.toLocaleString()} 元
+                  {tr("Tiền đang treo: NT$")} {selectedWallet.pending_balance.toLocaleString()} 元
                 </p>
               </div>
 
               <div className="space-y-2">
                 <Label htmlFor="amount">
-                  Số tiền cần {adjustMode === "add" ? "cộng" : "trừ"} (NT$)
+                  {tr("Số tiền cần")} {adjustMode === "add" ? tr("cộng") : tr("trừ")} (NT$)
                 </Label>
                 <Input
                   id="amount"
@@ -302,23 +308,22 @@ export default function WalletAdminFeature() {
                   min={0}
                   value={amountInput}
                   onChange={(e) => setAmountInput(e.target.value)}
-                  placeholder="Nhập số tiền NT$..."
+                  placeholder={tr("Nhập số tiền NT$...")}
                 />
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="note">Ghi chú (tuỳ chọn)</Label>
+                <Label htmlFor="note">{tr("Ghi chú (tuỳ chọn)")}</Label>
                 <Input
                   id="note"
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  placeholder="Ví dụ: cộng tiền khuyến mãi, trừ do hoàn tiền..."
+                  placeholder={tr("Ví dụ: cộng tiền khuyến mãi, trừ do hoàn tiền...")}
                 />
               </div>
 
               <div className="text-xs text-muted-foreground">
-                Dự kiến số dư sau khi{" "}
-                {adjustMode === "add" ? "cộng" : "trừ"}:{" "}
+                {tr("Dự kiến số dư mới:")}{" "}
                 <span className="font-semibold text-white">
                   NT$ {previewBalance.toLocaleString()} 元
                 </span>
@@ -332,7 +337,7 @@ export default function WalletAdminFeature() {
               onClick={() => setDialogOpen(false)}
               type="button"
             >
-              Hủy
+              {tr("Hủy")}
             </Button>
             <Button
               onClick={handleConfirmAdjust}
@@ -341,9 +346,9 @@ export default function WalletAdminFeature() {
               {actionId === selectedWallet?.wallet_id ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : adjustMode === "add" ? (
-                "Xác nhận cộng tiền"
+                tr("Xác nhận cộng tiền")
               ) : (
-                "Xác nhận trừ tiền"
+                tr("Xác nhận trừ tiền")
               )}
             </Button>
           </DialogFooter>

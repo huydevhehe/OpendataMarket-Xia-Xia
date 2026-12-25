@@ -1,5 +1,6 @@
 "use client";
 
+import { assetUrl } from "@/lib/apiBase";
 import { useParams } from "next/navigation";
 import { useDatasetById } from "@/hooks/dataset/useDataset";
 // import Background from "@/components/background"; // Loại bỏ import này nếu bạn không muốn dùng component cũ
@@ -16,13 +17,9 @@ export default function DatasetDetailPage() {
     if (!dataset) return <div className="text-center py-10 text-yellow-400">Không tìm thấy dataset</div>;
 
     // Ảnh thumbnail
-    const imageUrl = dataset.thumbnail_url
-        ? `http://localhost:3001${dataset.thumbnail_url}`
-        : "/placeholder.png";
+    const imageUrl = assetUrl(dataset.thumbnail_url);
 
-    const datasetUrl = dataset.file_url
-        ? `http://localhost:3001${dataset.file_url}`
-        : "/placeholder.png";
+    const datasetUrl = assetUrl(dataset.file_url);
 
     // Giả định dataset.tags là một mảng các object { tag_id: string, name: string }
     const datasetTags = Array.isArray(dataset.tags) ? dataset.tags : [];

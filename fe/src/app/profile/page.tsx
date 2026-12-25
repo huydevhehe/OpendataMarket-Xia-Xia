@@ -1,5 +1,8 @@
 "use client";
 
+import { dateLocale, tr } from "@/lib/i18n";
+import { getToken } from "@/lib/session";
+import { API_BASE } from "@/lib/apiBase";
 import { useEffect, useState } from "react";
 import { useUserProfile, useUpdateUserProfile } from "@/hooks/user/useUser";
 import { toast } from "sonner";
@@ -19,7 +22,7 @@ export default function ProfilePage() {
   useEffect(() => {
     setIsClient(true);
     if (typeof window !== "undefined") {
-      setToken(localStorage.getItem("accessToken"));
+      setToken(getToken());
     }
   }, []);
 
@@ -42,7 +45,7 @@ export default function ProfilePage() {
 
     const fetchSellerStatus = async () => {
       try {
-        const res = await fetch("http://localhost:3001/seller/verification/me", {
+        const res = await fetch(`${API_BASE}/seller/verification/me`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },
@@ -116,7 +119,7 @@ export default function ProfilePage() {
   if (!profile)
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 flex items-center justify-center text-gray-300">
-        Không tìm thấy thông tin người dùng.
+        {tr("Không tìm thấy thông tin người dùng.")}
       </div>
     );
 
@@ -259,7 +262,7 @@ export default function ProfilePage() {
             <div className="text-sm text-gray-500 mt-6 space-y-1">
               <p>
                 {language === "zh-TW" ? "建立日期：" : "Ngày tạo: "}
-                {new Intl.DateTimeFormat(language === "zh-TW" ? "zh-TW" : "vi-VN", {
+                {new Intl.DateTimeFormat(dateLocale(), {
                   timeZone: "Asia/Taipei",
                   dateStyle: "medium",
                   timeStyle: "short",
@@ -267,7 +270,7 @@ export default function ProfilePage() {
               </p>
               <p>
                 {language === "zh-TW" ? "最後更新：" : "Cập nhật: "}
-                {new Intl.DateTimeFormat(language === "zh-TW" ? "zh-TW" : "vi-VN", {
+                {new Intl.DateTimeFormat(dateLocale(), {
                   timeZone: "Asia/Taipei",
                   dateStyle: "medium",
                   timeStyle: "short",

@@ -1,5 +1,12 @@
 "use client";
 
+import { dateLocale, tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
+import { fetchFile } from "@/lib/downloadDataset";
+import { apiError } from "@/lib/apiError";
+import { assetUrl } from "@/lib/apiBase";
+import LoadError from "@/components/LoadError";
+import { getToken } from "@/lib/session";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -9,6 +16,7 @@ import { useAdminSellerVerification } from "@/hooks/seller/useAdminSellerVerific
 import type { SellerStatus } from "@/services/sellerVerificationApi";
 
 export default function SellerAdmin() {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
   const router = useRouter();
   const [isClient, setIsClient] = useState(false);
   const [token, setToken] = useState<string | null>(null);
@@ -21,7 +29,7 @@ export default function SellerAdmin() {
   useEffect(() => {
     setIsClient(true);
     if (typeof window !== "undefined") {
-      setToken(localStorage.getItem("accessToken"));
+      setToken(getToken());
     }
   }, []);
 
@@ -35,12 +43,12 @@ export default function SellerAdmin() {
     if (!isClient || profileLoading) return;
 
     if (!token) {
-      toast.error("Bạn cần đăng nhập.");
+      toast.error(tr("Bạn cần đăng nhập."));
       return router.push("/login");
     }
 
     if (profile && profile.role !== "admin") {
-      toast.error("Chỉ admin mới vào được trang này.");
+      toast.error(tr("Chỉ admin mới vào được trang này."));
       return router.push("/");
     }
   }, [isClient, token, profile, profileLoading, router]);
@@ -48,21 +56,36 @@ export default function SellerAdmin() {
   const {
     items,
     loading: listLoading,
+    error: listError,
+    refetch,
     approve,
     reject,
   } = useAdminSellerVerification(
     token,
     !!token && !!profile && profile.role === "admin"
   );
-console.log("Seller items:", items);
+
+  // Ảnh giấy tờ chỉ admin xem được, nên phải tải kèm mã đăng nhập thay vì mở thẳng địa chỉ ảnh
+  const openIdImage = async (url: string) => {
+    const tab = window.open("", "_blank"); // mở ngay lúc bấm, chờ tải xong mới mở thì trình duyệt chặn
+    try {
+      const blob = await (await fetchFile(assetUrl(url))).blob();
+      const objectUrl = URL.createObjectURL(blob);
+      if (tab) tab.location.href = objectUrl;
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+    } catch (err) {
+      tab?.close();
+      toast.error(apiError(err, tr("Không mở được ảnh.")));
+    }
+  };
 
   const handleApprove = async (id: string) => {
     try {
       await approve(id);
-      toast.success("Đã duyệt seller.");
+      toast.success(tr("Đã duyệt seller."));
     } catch (err: any) {
       console.error(err);
-      toast.error(err.message || "Lỗi khi duyệt yêu cầu.");
+      toast.error(apiError(err, tr("Lỗi khi duyệt yêu cầu.")));
     }
   };
 
@@ -75,26 +98,26 @@ console.log("Seller items:", items);
   const handleConfirmReject = async () => {
     if (!rejectId) return;
     if (!rejectReason.trim()) {
-      toast.error("Vui lòng nhập lý do từ chối.");
+      toast.error(tr("Vui lòng nhập lý do từ chối."));
       return;
     }
 
     try {
       await reject(rejectId, rejectReason.trim());
-      toast.success("Đã từ chối yêu cầu seller.");
+      toast.success(tr("Đã từ chối yêu cầu seller."));
       setShowRejectModal(false);
       setRejectReason("");
       setRejectId(null);
     } catch (err: any) {
       console.error(err);
-      toast.error(err.message || "Lỗi khi từ chối yêu cầu.");
+      toast.error(apiError(err, tr("Lỗi khi từ chối yêu cầu.")));
     }
   };
 
   if (!isClient || profileLoading || listLoading) {
     return (
       <div className="text-white/80 text-sm">
-        Đang tải danh sách yêu cầu Seller...
+        {tr("Đang tải danh sách yêu cầu Seller...")}
       </div>
     );
   }
@@ -102,7 +125,7 @@ console.log("Seller items:", items);
   if (!profile || profile.role !== "admin") {
     return (
       <div className="text-red-300 text-sm">
-        Bạn không có quyền xem danh sách này.
+        {tr("Bạn không có quyền xem danh sách này.")}
       </div>
     );
   }
@@ -113,20 +136,22 @@ console.log("Seller items:", items);
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl md:text-3xl font-bold bg-gradient-to-r from-purple-300 via-pink-300 to-rose-300 bg-clip-text text-transparent">
-            Quản lý yêu cầu Seller
+            {tr("Quản lý yêu cầu Seller")}
           </h2>
           <p className="mt-1 text-xs md:text-sm text-gray-300">
-            Xem, duyệt hoặc từ chối các yêu cầu đăng ký tài khoản người bán.
+            {tr("Xem, duyệt hoặc từ chối các yêu cầu đăng ký tài khoản người bán.")}
           </p>
         </div>
         <span className="text-xs md:text-sm px-3 py-1 rounded-full bg-black/40 border border-purple-500/60 text-purple-200">
-          Tổng: <span className="font-semibold">{items.length}</span> yêu cầu
+          {tr("Tổng:")} <span className="font-semibold">{items.length}</span> {tr("yêu cầu")}
         </span>
       </div>
 
-      {items.length === 0 ? (
+      {listError ? (
+        <LoadError error={{ error: listError }} onRetry={refetch} />
+      ) : items.length === 0 ? (
         <div className="text-gray-300 text-sm">
-          Chưa có yêu cầu Seller nào.
+          {tr("Chưa có yêu cầu Seller nào.")}
         </div>
       ) : (
         <div className="space-y-4">
@@ -150,8 +175,8 @@ console.log("Seller items:", items);
                       </span>
                     </div>
                     <p className="text-xs text-gray-400 mt-0.5">
-                      Gửi lúc:{" "}
-                      {new Date(item.created_at).toLocaleString("vi-VN")}
+                      {tr("Gửi lúc:")}{" "}
+                      {new Date(item.created_at).toLocaleString(dateLocale())}
                     </p>
                   </div>
 
@@ -172,7 +197,7 @@ console.log("Seller items:", items);
                           className="bg-green-600 hover:bg-green-700"
                           onClick={() => handleApprove(item.id)}
                         >
-                          Duyệt
+                          {tr("Duyệt")}
                         </Button>
                         <Button
                           size="sm"
@@ -180,7 +205,7 @@ console.log("Seller items:", items);
                           className="border-red-500 text-red-400 hover:bg-red-900/40"
                           onClick={() => openRejectModal(item.id)}
                         >
-                          Từ chối
+                          {tr("Từ chối")}
                         </Button>
                       </>
                     )}
@@ -190,58 +215,60 @@ console.log("Seller items:", items);
                 {/* Info grid */}
                 <div className="grid md:grid-cols-3 gap-3 text-sm text-gray-200 mb-3">
                   <div className="space-y-0.5">
-                    <p>📞 {item.phone_number || "Không có"}</p>
-                    <p>身分證/居留證: {item.id_number}</p>
+                    <p>📞 {item.phone_number || tr("Không có")}</p>
+                    <p>{tr("身分證/居留證:")} {item.id_number}</p>
                   </div>
                   <div className="space-y-0.5">
                     <p>🏦 {item.bank_name}</p>
                     <p>
-                      Chủ TK: {item.bank_user_name} – {item.bank_account}
+                      {tr("Chủ TK:")} {item.bank_user_name} – {item.bank_account}
                     </p>
                   </div>
                   <div className="space-y-0.5">
-                    <p>Mô tả shop: {item.shop_description || "–"}</p>
+                    <p>{tr("Mô tả shop:")} {item.shop_description || "–"}</p>
                   </div>
                 </div>
 
-                {/* Image links */}
+                {/* Ảnh giấy tờ: hồ sơ bị từ chối thì ảnh đã được xoá khỏi máy chủ */}
+                {item.status === "REJECTED" ? (
+                  <p className="text-xs text-gray-400 mb-2">{tr("Ảnh giấy tờ đã được xoá sau khi từ chối.")}</p>
+                ) : (
                 <div className="flex flex-wrap gap-3 text-xs mb-2">
-                  <a
-                    href={item.front_image_url}
-                    target="_blank"
-                    rel="noreferrer"
+                  <button
+                    type="button"
+                    onClick={() => openIdImage(item.front_image_url)}
                     className="inline-flex items-center gap-1 rounded-full border border-purple-400/70 px-3 py-1 text-purple-200 hover:bg-purple-500/20 hover:text-purple-50 transition"
                   >
-                    Xem ảnh mặt trước
-                  </a>
-                  <a
-                    href={item.back_image_url}
-                    target="_blank"
-                    rel="noreferrer"
+                    {tr("Xem ảnh mặt trước")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openIdImage(item.back_image_url)}
                     className="inline-flex items-center gap-1 rounded-full border border-purple-400/70 px-3 py-1 text-purple-200 hover:bg-purple-500/20 hover:text-purple-50 transition"
                   >
-                    Xem ảnh mặt sau
-                  </a>
+                    {tr("Xem ảnh mặt sau")}
+                  </button>
                 </div>
+                )}
 
                 {/* 🧠 Khung ghi chú AI cho admin */}
                 <div className="mt-3 rounded-2xl border border-indigo-500/60 bg-indigo-950/40 px-3 py-3 text-xs text-indigo-100 space-y-1">
                   <div className="flex items-center justify-between gap-2 mb-1">
                     <span className="font-semibold text-[11px] tracking-wide text-indigo-200 uppercase">
-                      Đánh giá từ AI
+                      {tr("Đánh giá từ AI")}
                     </span>
                     <span
                       className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${aiMeta.badgeClass}`}
                     >
-                      Điểm AI: {aiMeta.scoreText} – {aiMeta.levelLabel}
+                      {tr("Điểm AI:")} {aiMeta.scoreText} – {aiMeta.levelLabel}
                     </span>
                   </div>
                   <p className="leading-relaxed whitespace-pre-line">
                     {item.ai_analysis ||
-                      "AI chưa trả về phân tích chi tiết, vui lòng kiểm tra lại cấu hình AI ở backend."}
+                      tr("Chưa có đánh giá của AI cho hồ sơ này, vui lòng xem ảnh và tự kiểm tra.")}
                   </p>
                   <p className="mt-1 text-[10px] text-indigo-300/80 italic">
-                    Gợi ý: dùng block này để tham khảo, quyết định cuối cùng vẫn do Admin.
+                    {tr("Gợi ý: dùng block này để tham khảo, quyết định cuối cùng vẫn do Admin.")}
                   </p>
                 </div>
 
@@ -251,7 +278,7 @@ console.log("Seller items:", items);
                   <div className="mt-2 text-xs text-red-200 bg-red-500/10 border border-red-500/50 rounded-xl px-3 py-2 flex items-start gap-2">
                     <span className="mt-[2px]">⚠️</span>
                     <p>
-                      <span className="font-semibold">Lý do từ chối:&nbsp;</span>
+                      <span className="font-semibold">{tr("Lý do từ chối: ")}</span>
                       {item.admin_note}
                     </p>
                   </div>
@@ -267,16 +294,15 @@ console.log("Seller items:", items);
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl border border-purple-600 bg-[#070920]/95 p-6 shadow-[0_0_30px_rgba(168,85,247,0.7)]">
             <h3 className="text-lg font-semibold mb-3 text-purple-200">
-              Nhập lý do từ chối
+              {tr("Nhập lý do từ chối")}
             </h3>
             <p className="text-xs text-gray-300 mb-3">
-              Lý do này sẽ hiển thị cho người dùng ở trang Hồ sơ sau khi yêu
-              cầu bị từ chối.
+              {tr("Lý do này sẽ hiển thị cho người dùng ở trang Hồ sơ sau khi yêu cầu bị từ chối.")}
             </p>
 
             <textarea
               className="w-full min-h-[120px] rounded-xl border border-purple-500/60 bg-black/40 p-3 text-sm text-white outline-none focus:ring-2 focus:ring-purple-500"
-              placeholder="Ví dụ: Ảnh CCCD không rõ, vui lòng chụp lại và gửi yêu cầu mới..."
+              placeholder={tr("Ví dụ: Ảnh CCCD không rõ, vui lòng chụp lại và gửi yêu cầu mới...")}
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
             />
@@ -291,13 +317,13 @@ console.log("Seller items:", items);
                   setRejectId(null);
                 }}
               >
-                Hủy
+                {tr("Hủy")}
               </Button>
               <Button
                 className="bg-red-600 hover:bg-red-700"
                 onClick={handleConfirmReject}
               >
-                Xác nhận từ chối
+                {tr("Xác nhận từ chối")}
               </Button>
             </div>
           </div>
@@ -308,22 +334,23 @@ console.log("Seller items:", items);
 }
 
 function StatusBadge({ status }: { status: SellerStatus }) {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
   let label = "";
   let className = "";
 
   switch (status) {
     case "PENDING":
-      label = "Đang chờ duyệt";
+      label = tr("Đang chờ duyệt");
       className =
         "bg-yellow-500/20 text-yellow-300 border border-yellow-500/60";
       break;
     case "APPROVED":
-      label = "Đã duyệt";
+      label = tr("Đã duyệt");
       className =
         "bg-green-500/20 text-green-300 border border-green-500/60";
       break;
     case "REJECTED":
-      label = "Đã từ chối";
+      label = tr("Đã từ chối");
       className = "bg-red-500/20 text-red-300 border border-red-500/60";
       break;
   }
@@ -344,7 +371,7 @@ function getAiScoreMeta(score?: number | null) {
   if (score === null || score === undefined || Number.isNaN(score)) {
     return {
       scoreText: "N/A",
-      levelLabel: "Chưa có đánh giá",
+      levelLabel: tr("Chưa có đánh giá"),
       badgeClass: "border-slate-400/60 text-slate-200 bg-slate-600/20",
     };
   }
@@ -354,13 +381,13 @@ function getAiScoreMeta(score?: number | null) {
   let badgeClass = "";
 
   if (rounded >= 80) {
-    levelLabel = "Tin cậy cao";
+    levelLabel = tr("Tin cậy cao");
     badgeClass = "border-emerald-400/70 text-emerald-200 bg-emerald-900/30";
   } else if (rounded >= 50) {
-    levelLabel = "Mức trung bình";
+    levelLabel = tr("Mức trung bình");
     badgeClass = "border-yellow-400/70 text-yellow-200 bg-yellow-900/30";
   } else {
-    levelLabel = "Rủi ro cao";
+    levelLabel = tr("Rủi ro cao");
     badgeClass = "border-red-400/70 text-red-200 bg-red-900/30";
   }
 

@@ -1,9 +1,12 @@
 "use client";
 
+import { dateLocale, tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
+import LoadError from "@/components/LoadError";
+import { getToken } from "@/lib/session";
 import { useState } from "react";
 import { toast } from "sonner";
 import { apiError } from "@/lib/apiError";
-import Cookies from "js-cookie";
 import { Search } from "lucide-react";
 import {
     useUsers,
@@ -86,9 +89,10 @@ const initialFormState = {
 
 
 export default function UserManager() {
-    const token = Cookies.get("accessToken") || localStorage.getItem("accessToken") || "";
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
+    const token = getToken();
 
-    const { data: users, isLoading } = useUsers(token);
+    const { data: users, isLoading, error, refetch } = useUsers(token);
     const updateUser = useUpdateUser(token);
     const deleteUser = useDeleteUser(token);
 
@@ -106,12 +110,12 @@ export default function UserManager() {
 
     // 📤 Submit Update
     const handleSubmit = async () => {
-        if (!form.id) return toast.error("❌ Lỗi: Không tìm thấy User ID để cập nhật!");
+        if (!form.id) return toast.error(tr("❌ Lỗi: Không tìm thấy User ID để cập nhật!"));
 
         // --- LOGIC XÁC THỰC MỚI ---
-        if (!form.full_name || !form.email) return toast.warning("Thiếu Họ tên hoặc Email!");
+        if (!form.full_name || !form.email) return toast.warning(tr("Thiếu Họ tên hoặc Email!"));
 
-        if (!token) return toast.error("Chưa có token!");
+        if (!token) return toast.error(tr("Chưa có token!"));
 
         // Gửi chuỗi rỗng để xoá được giá trị cũ; mật khẩu rỗng nghĩa là giữ nguyên
         const payload = {
@@ -131,10 +135,10 @@ export default function UserManager() {
 
         try {
             await updateUser.mutateAsync({ id: form.id, data: payload });
-            toast.success("✅ Cập nhật user thành công!");
+            toast.success(tr("✅ Cập nhật user thành công!"));
             resetForm();
         } catch (error) {
-            toast.error(apiError(error, "❌ Có lỗi xảy ra khi cập nhật!"));
+            toast.error(apiError(error, tr("❌ Có lỗi xảy ra khi cập nhật!")));
         }
     };
 
@@ -164,19 +168,19 @@ export default function UserManager() {
                 data: { is_active: !user.is_active },
             });
             toast.success(
-                user.is_active ? "🔒 Đã khóa tài khoản" : "🔓 Đã mở khóa tài khoản"
+                user.is_active ? tr("🔒 Đã khóa tài khoản") : tr("🔓 Đã mở khóa tài khoản")
             );
         } catch (error) {
-            toast.error(apiError(error, "Không thể thay đổi trạng thái!"));
+            toast.error(apiError(error, tr("Không thể thay đổi trạng thái!")));
         }
     };
 
     // 🗑️ Handle Delete
     const handleDelete = (userId: string) => {
-        if (confirm("Ngài có chắc muốn xóa vĩnh viễn người dùng này? Thao tác này KHÔNG THỂ HOÀN TÁC!")) {
+        if (confirm(tr("Ngài có chắc muốn xóa vĩnh viễn người dùng này? Thao tác này KHÔNG THỂ HOÀN TÁC!"))) {
             deleteUser.mutate(userId, {
-                onSuccess: () => toast.success("Người dùng đã bị xóa. 💥"),
-                onError: (error) => toast.error(apiError(error, "Không thể xóa người dùng!")),
+                onSuccess: () => toast.success(tr("Người dùng đã bị xóa. 💥")),
+                onError: (error) => toast.error(apiError(error, tr("Không thể xóa người dùng!"))),
             });
         }
     };
@@ -192,12 +196,12 @@ export default function UserManager() {
             return matchesRole && matchesSearch;
         }) || [];
 
-    if (!token) return <div className="text-gray-400 p-6">Đang tải token...</div>;
+    if (!token) return <div className="text-gray-400 p-6">{tr("Đang tải token...")}</div>;
 
     return (
         <div className="space-y-6 min-h-screen p-4 md:p-8 text-white">
             <h2 className={`text-4xl font-extrabold ${PRIMARY_COLOR} flex items-center mb-6 border-b border-gray-700 pb-3`}>
-                <Zap className="w-8 h-8 mr-3" /> QUẢN LÝ NGƯỜI DÙNG ⚡
+                <Zap className="w-8 h-8 mr-3" /> {tr("QUẢN LÝ NGƯỜI DÙNG ⚡")}
             </h2>
 
             {/* --- KHU VỰC LỌC & TÌM KIẾM (ĐÃ CẢI TIẾN) --- */}
@@ -208,7 +212,7 @@ export default function UserManager() {
                         {/* Search Input (Làm nổi bật và dễ nhìn hơn) */}
                         <div className="relative flex-1 min-w-[200px] max-w-lg">
                             <Input
-                                placeholder="Tìm kiếm theo Tên, Email, hoặc ID người dùng..."
+                                placeholder={tr("Tìm kiếm theo Tên, Email, hoặc ID người dùng...")}
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
                                 className="w-full bg-gray-800 border-gray-600 text-white placeholder-gray-400 focus:ring-sky-500 transition-colors pl-10 h-10"
@@ -219,20 +223,20 @@ export default function UserManager() {
 
                         {/* Select Filter (Đặt cạnh ô tìm kiếm) */}
                         <div className="flex items-center gap-3 flex-shrink-0">
-                            <span className="text-gray-400 text-sm hidden sm:block">Vai trò:</span>
+                            <span className="text-gray-400 text-sm hidden sm:block">{tr("Vai trò:")}</span>
                             <Select
                                 value={filterRole}
                                 onValueChange={(val) => setFilterRole(val as any)}
                             >
                                 <SelectTrigger className="w-[160px] bg-gray-800 border-gray-600 text-white focus:ring-sky-500 transition-colors h-10">
                                     <Filter className="w-4 h-4 mr-2 text-sky-400" />
-                                    <SelectValue placeholder="Tất cả vai trò" />
+                                    <SelectValue placeholder={tr("Tất cả vai trò")} />
                                 </SelectTrigger>
                                 <SelectContent className="bg-gray-700 border-gray-600 text-white">
-                                    <SelectItem value="all">Tất cả</SelectItem>
+                                    <SelectItem value="all">{tr("Tất cả")}</SelectItem>
                                     <SelectItem value="admin">Admin</SelectItem>
-                                    <SelectItem value="seller">Seller</SelectItem>
-                                    <SelectItem value="buyer">Buyer</SelectItem>
+                                    <SelectItem value="seller">{tr("Seller")}</SelectItem>
+                                    <SelectItem value="buyer">{tr("Buyer")}</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
@@ -241,12 +245,14 @@ export default function UserManager() {
             </Card>
 
             {/* --- DANH SÁCH NGƯỜI DÙNG --- */}
-            <h3 className="text-2xl font-semibold text-gray-200 mt-8 mb-4">Danh sách người dùng ({filteredUsers.length})</h3>
+            <h3 className="text-2xl font-semibold text-gray-200 mt-8 mb-4">{tr("Danh sách người dùng (")}{filteredUsers.length})</h3>
 
             {/* Danh sách user - KHU VỰC CUỘN ĐỘC LẬP */}
             <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-2 custom-scrollbar"> {/* custom-scrollbar là class giả định */}
                 {isLoading ? (
                     <UserSkeleton />
+                ) : error ? (
+                    <LoadError error={error} onRetry={refetch} />
                 ) : filteredUsers.length > 0 ? (
                     filteredUsers.map((u: any) => (
                         <div
@@ -264,7 +270,7 @@ export default function UserManager() {
                                 <div className="flex items-center space-x-3 mb-1">
                                     <Shield className={`w-5 h-5 flex-shrink-0 ${u.is_active ? 'text-green-500' : 'text-red-500'}`} />
                                     <p className="font-extrabold text-xl text-sky-300 truncate">
-                                        {u.full_name || "Vô danh"}
+                                        {u.full_name || tr("Vô danh")}
                                     </p>
                                     {/* Tag Vai trò */}
                                     <span
@@ -274,40 +280,40 @@ export default function UserManager() {
                                     </span>
                                 </div>
                                 <p className="text-sm text-gray-400 flex items-center">
-                                    <Mail className="w-4 h-4 mr-2 text-gray-500" /> {u.email || "Không có email"}
+                                    <Mail className="w-4 h-4 mr-2 text-gray-500" /> {u.email || tr("Không có email")}
                                 </p>
                                 <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-gray-500 pt-1">
                                     {u.phone_number && <span className="flex items-center">
-                                        <Phone className="w-3 h-3 mr-1 text-gray-600" /> SĐT: {u.phone_number}
+                                        <Phone className="w-3 h-3 mr-1 text-gray-600" /> {tr("SĐT:")} {u.phone_number}
                                     </span>}
                                     {u.bank_account && (
                                         <span className="flex items-center">
-                                            <CreditCard className="w-3 h-3 mr-1 text-yellow-600" /> STK: {u.bank_account} ({u.bank_name || "N/A"})
+                                            <CreditCard className="w-3 h-3 mr-1 text-yellow-600" /> {tr("STK:")} {u.bank_account} ({u.bank_name || "N/A"})
                                         </span>
                                     )}
                                     {u.wallet_address && (
                                         <span className="flex items-center truncate max-w-full">
-                                            <Wallet className="w-3 h-3 mr-1 text-green-600" /> Ví: {u.wallet_address}
+                                            <Wallet className="w-3 h-3 mr-1 text-green-600" /> {tr("Ví:")} {u.wallet_address}
                                         </span>
                                     )}
                                 </div>
                                 <p className="text-xs text-gray-600 mt-2">
                                     ID: {u.user_id}
-                                    {u.created_at && ` · Tạo ngày ${new Date(u.created_at).toLocaleDateString("vi-VN")}`}
+                                    {u.created_at && tr(" · Tạo ngày {0}", new Date(u.created_at).toLocaleDateString(dateLocale()))}
                                 </p>
                             </div>
 
                             {/* Actions */}
                             <div className="flex gap-3 mt-4 md:mt-0 md:ml-4 flex-shrink-0 items-center border-t md:border-t-0 pt-3 md:pt-0 border-gray-700 w-full md:w-auto justify-end">
                                 <span className={`text-sm font-medium ${u.is_active ? 'text-green-500' : 'text-red-500'} min-w-[80px] text-right`}>
-                                    {u.is_active ? "Kích Hoạt" : "Đã Khóa"}
+                                    {u.is_active ? tr("Kích Hoạt") : tr("Đã Khóa")}
                                 </span>
                                 {/* Toggle Switch */}
                                 <Switch
                                     checked={u.is_active}
                                     onCheckedChange={() => handleToggleActive(u)}
                                     className="data-[state=checked]:bg-green-600 data-[state=unchecked]:bg-red-600 transition-colors duration-200"
-                                    title={u.is_active ? "Khóa tài khoản" : "Mở khóa tài khoản"}
+                                    title={u.is_active ? tr("Khóa tài khoản") : tr("Mở khóa tài khoản")}
                                 />
 
                                 {/* Edit Button - GỌI startEditing để mở form */}
@@ -315,7 +321,7 @@ export default function UserManager() {
                                     size="icon"
                                     onClick={() => startEditing(u)}
                                     className="rounded-full w-9 h-9 text-blue-400 bg-blue-900/30 hover:bg-blue-900/70 transition-colors"
-                                    title="Chỉnh sửa người dùng"
+                                    title={tr("Chỉnh sửa người dùng")}
                                 >
                                     <Edit className="w-4 h-4" />
                                 </Button>
@@ -325,7 +331,7 @@ export default function UserManager() {
                                     size="icon"
                                     onClick={() => handleDelete(u.user_id)}
                                     className="rounded-full w-9 h-9 text-red-400 bg-red-900/30 hover:bg-red-900/70 transition-colors"
-                                    title="Xóa người dùng"
+                                    title={tr("Xóa người dùng")}
                                 >
                                     <Trash2 className="w-4 h-4" />
                                 </Button>
@@ -335,7 +341,7 @@ export default function UserManager() {
                 ) : (
                     <div className="bg-gray-800 p-8 rounded-xl text-center shadow-lg">
                         <p className="text-gray-500 text-lg">
-                            Không tìm thấy người dùng nào phù hợp với bộ lọc. 😥
+                            {tr("Không tìm thấy người dùng nào phù hợp với bộ lọc. 😥")}
                         </p>
                     </div>
                 )}
@@ -357,7 +363,7 @@ export default function UserManager() {
                 >
                     <CardHeader className="p-4 md:p-6 border-b border-gray-700 sticky top-0 bg-gray-800 z-10">
                         <CardTitle className="text-2xl font-bold text-sky-400 flex justify-between items-center">
-                            <span>✏️ CẬP NHẬT USER: <span className="text-gray-300 font-normal text-xl">{form.full_name || form.email || form.id.substring(0, 8) + '...'}</span></span>
+                            <span>{tr("✏️ CẬP NHẬT USER:")} <span className="text-gray-300 font-normal text-xl">{form.full_name || form.email || form.id.substring(0, 8) + '...'}</span></span>
                             <Button
                                 size="icon"
                                 variant="ghost"
@@ -372,11 +378,11 @@ export default function UserManager() {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             {/* Cột 1: Thông tin cơ bản */}
                             <div className="space-y-4">
-                                <h4 className="text-lg font-semibold text-gray-200 border-b border-gray-700 pb-1 flex items-center"><User className="w-4 h-4 mr-2" /> THÔNG TIN CƠ BẢN</h4>
+                                <h4 className="text-lg font-semibold text-gray-200 border-b border-gray-700 pb-1 flex items-center"><User className="w-4 h-4 mr-2" /> {tr("THÔNG TIN CƠ BẢN")}</h4>
 
                                 {/* Trường Họ tên */}
                                 <div className="space-y-1">
-                                    <Label htmlFor="full_name" className="text-gray-400">Họ tên <span className="text-red-500">*</span></Label>
+                                    <Label htmlFor="full_name" className="text-gray-400">{tr("Họ tên")} <span className="text-red-500">*</span></Label>
                                     <Input id="full_name" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className="bg-gray-700 border-gray-600 text-white focus:border-sky-500" />
                                 </div>
 
@@ -388,65 +394,65 @@ export default function UserManager() {
 
                                 {/* Trường Mật khẩu */}
                                 <div className="space-y-1">
-                                    <Label htmlFor="password" className="text-gray-400">Mật khẩu (Để trống nếu không đổi)</Label>
+                                    <Label htmlFor="password" className="text-gray-400">{tr("Mật khẩu (Để trống nếu không đổi)")}</Label>
                                     <Input id="password" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="bg-gray-700 border-gray-600 text-white focus:border-sky-500" placeholder="********" />
                                 </div>
 
                                 {/* Trường SĐT */}
                                 <div className="space-y-1">
-                                    <Label htmlFor="phone_number" className="text-gray-400">Số điện thoại</Label>
+                                    <Label htmlFor="phone_number" className="text-gray-400">{tr("Số điện thoại")}</Label>
                                     <Input id="phone_number" value={form.phone_number} onChange={(e) => setForm({ ...form, phone_number: e.target.value })} className="bg-gray-700 border-gray-600 text-white focus:border-sky-500" />
                                 </div>
                             </div>
 
                             {/* Cột 2: Vai trò & Thanh toán */}
                             <div className="space-y-4">
-                                <h4 className="text-lg font-semibold text-gray-200 border-b border-gray-700 pb-1 flex items-center"><Banknote className="w-4 h-4 mr-2" /> VAI TRÒ & THANH TOÁN</h4>
+                                <h4 className="text-lg font-semibold text-gray-200 border-b border-gray-700 pb-1 flex items-center"><Banknote className="w-4 h-4 mr-2" /> {tr("VAI TRÒ & THANH TOÁN")}</h4>
 
                                 {/* Trường Vai trò và Trạng thái (Flex ngang) */}
                                 <div className="grid grid-cols-2 gap-4">
                                     {/* Select Role */}
                                     <div className="space-y-1">
-                                        <Label className="text-gray-400">Vai trò</Label>
+                                        <Label className="text-gray-400">{tr("Vai trò")}</Label>
                                         <Select value={form.role} onValueChange={(val) => setForm({ ...form, role: val as Role })}>
                                             <SelectTrigger className="bg-gray-700 border-gray-600 text-white focus:ring-sky-500">
-                                                <SelectValue placeholder="Chọn vai trò" />
+                                                <SelectValue placeholder={tr("Chọn vai trò")} />
                                             </SelectTrigger>
                                             <SelectContent className="bg-gray-800 border-gray-700 text-white">
                                                 <SelectItem value="admin">Admin</SelectItem>
-                                                <SelectItem value="seller">Seller</SelectItem>
-                                                <SelectItem value="buyer">Buyer</SelectItem>
+                                                <SelectItem value="seller">{tr("Seller")}</SelectItem>
+                                                <SelectItem value="buyer">{tr("Buyer")}</SelectItem>
                                             </SelectContent>
                                         </Select>
                                     </div>
                                     {/* Kích hoạt */}
                                     <div className="space-y-1">
-                                        <Label className="text-gray-400">Trạng thái</Label>
+                                        <Label className="text-gray-400">{tr("Trạng thái")}</Label>
                                         <div className="flex items-center space-x-3 h-10 pt-2">
                                             <Switch
                                                 checked={form.is_active}
                                                 onCheckedChange={(val) => setForm({ ...form, is_active: val })}
                                                 className="data-[state=checked]:bg-green-600 data-[state=unchecked]:bg-red-600"
                                             />
-                                            <span className="text-sm text-gray-300">{form.is_active ? 'Kích hoạt' : 'Đã Khóa'}</span>
+                                            <span className="text-sm text-gray-300">{form.is_active ? tr("Kích hoạt") : tr("Đã Khóa")}</span>
                                         </div>
                                     </div>
                                 </div>
 
                                 {/* Trường Ngân hàng */}
                                 <div className="space-y-1">
-                                    <Label htmlFor="bank_account" className="text-gray-400">STK Ngân hàng</Label>
-                                    <Input id="bank_account" value={form.bank_account} onChange={(e) => setForm({ ...form, bank_account: e.target.value })} className="bg-gray-700 border-gray-600 text-white focus:border-sky-500" placeholder="Không bắt buộc" />
+                                    <Label htmlFor="bank_account" className="text-gray-400">{tr("STK Ngân hàng")}</Label>
+                                    <Input id="bank_account" value={form.bank_account} onChange={(e) => setForm({ ...form, bank_account: e.target.value })} className="bg-gray-700 border-gray-600 text-white focus:border-sky-500" placeholder={tr("Không bắt buộc")} />
                                 </div>
                                 <div className="space-y-1">
-                                    <Label htmlFor="bank_name" className="text-gray-400">Tên Ngân hàng</Label>
+                                    <Label htmlFor="bank_name" className="text-gray-400">{tr("Tên Ngân hàng")}</Label>
                                     <Input id="bank_name" value={form.bank_name} onChange={(e) => setForm({ ...form, bank_name: e.target.value })} className="bg-gray-700 border-gray-600 text-white focus:border-sky-500" />
                                 </div>
 
                                 {/* Trường Địa chỉ ví */}
                                 <div className="space-y-1">
-                                    <Label htmlFor="wallet_address" className="text-gray-400">Địa chỉ ví (Crypto/Tài sản số)</Label>
-                                    <Input id="wallet_address" value={form.wallet_address} onChange={(e) => setForm({ ...form, wallet_address: e.target.value })} className="bg-gray-700 border-gray-600 text-white focus:border-sky-500" placeholder="Không bắt buộc" />
+                                    <Label htmlFor="wallet_address" className="text-gray-400">{tr("Địa chỉ ví (Crypto/Tài sản số)")}</Label>
+                                    <Input id="wallet_address" value={form.wallet_address} onChange={(e) => setForm({ ...form, wallet_address: e.target.value })} className="bg-gray-700 border-gray-600 text-white focus:border-sky-500" placeholder={tr("Không bắt buộc")} />
                                 </div>
                             </div>
                         </div>
@@ -458,7 +464,7 @@ export default function UserManager() {
                                 className={`${ACCENT_BG} font-bold transition-all duration-300 shadow-xl shadow-sky-900/50`}
                                 disabled={updateUser.isPending}
                             >
-                                <Save className="w-4 h-4 mr-2" /> {updateUser.isPending ? "Đang xử lý..." : "Lưu Thay Đổi"}
+                                <Save className="w-4 h-4 mr-2" /> {updateUser.isPending ? tr("Đang xử lý...") : tr("Lưu Thay Đổi")}
                             </Button>
                         </div>
                     </CardContent>

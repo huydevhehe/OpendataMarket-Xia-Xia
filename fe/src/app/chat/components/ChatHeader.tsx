@@ -1,5 +1,7 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
 import { Button } from "@/components/ui/button";
 import { MoreVertical } from "lucide-react";
 
@@ -24,26 +26,27 @@ export default function ChatHeader({
     convoBuyerName,
     convoSellerName,
 }: ChatHeaderProps) {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
 
     // =========================
     // 1. TEXT PHỤ Ở DƯỚI TÊN
     // =========================
-    let subText = "Hoạt động";
+    let subText = tr("Hoạt động");
 
     if (viewerRole === "admin") {
         // admin đang xem một hội thoại buyer ↔ seller
         if (convoBuyerName && convoSellerName) {
-            subText = `Đoạn chat giữa ${convoBuyerName} ↔ ${convoSellerName}`;
+            subText = tr("Đoạn chat giữa {0} ↔ {1}", convoBuyerName, convoSellerName);
         }
     } else {
         // buyer / seller xem thì ghi rõ
-        subText = "Bạn đang tham gia đoạn chat này";
+        subText = tr("Bạn đang tham gia đoạn chat này");
     }
 
     // =========================
     // 2. TÊN HIỂN THỊ CHÍNH
     // =========================
-    const displayName = partnerFullName || partnerName || "Người dùng";
+    const displayName = partnerFullName || partnerName || tr("Người dùng");
 
     return (
         <div className="flex items-center justify-between p-4 bg-slate-900 border-b border-slate-800 shadow-lg flex-shrink-0">

@@ -1,3 +1,5 @@
+import { tr } from "@/lib/i18n";
+import { API_BASE } from "@/lib/apiBase";
 // fe/src/services/sellerVerificationApi.ts
 
 export type SellerStatus = "PENDING" | "APPROVED" | "REJECTED";
@@ -31,8 +33,6 @@ export type SellerVerificationDto = {
   } | null;
 };
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
 
 // ✅ Lấy list tất cả yêu cầu seller cho admin
 export async function fetchAdminSellerRequests(
@@ -48,7 +48,7 @@ export async function fetchAdminSellerRequests(
 
   if (!res.ok) {
     throw new Error(
-      data.message || "Không thể lấy danh sách yêu cầu Seller."
+      data.message || tr("Không thể lấy danh sách yêu cầu Seller.")
     );
   }
 
@@ -67,7 +67,7 @@ export async function approveSellerRequest(id: string, token: string) {
   const data = await res.json();
 
   if (!res.ok) {
-    throw new Error(data.message || "Không thể duyệt yêu cầu Seller.");
+    throw new Error(data.message || tr("Không thể duyệt yêu cầu Seller."));
   }
 
   return data;
@@ -91,7 +91,7 @@ export async function rejectSellerRequest(
   const data = await res.json();
 
   if (!res.ok) {
-    throw new Error(data.message || "Không thể từ chối yêu cầu Seller.");
+    throw new Error(data.message || tr("Không thể từ chối yêu cầu Seller."));
   }
 
   return data;

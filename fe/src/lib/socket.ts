@@ -1,4 +1,6 @@
 // src/lib/socket.ts
+import { getToken } from "@/lib/session";
+import { API_BASE } from "@/lib/apiBase";
 import { io, Socket } from "socket.io-client";
 
 let socket: Socket | null = null;
@@ -6,11 +8,11 @@ let socket: Socket | null = null;
 export const getSocket = () => {
     if (typeof window === "undefined") return null;
     const token =
-        localStorage.getItem("accessToken") ||
+        getToken() ||
         (typeof document !== "undefined" ? "" : "");
 
     if (!socket) {
-        socket = io("http://localhost:3001", {
+        socket = io(API_BASE, {
             transports: ["websocket"],
             autoConnect: !!token,
             auth: { token },

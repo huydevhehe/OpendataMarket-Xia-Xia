@@ -1,6 +1,6 @@
 import { Response } from "express";
 import * as datasetService from "../services/Dataset.service";
-import { AuthRequest, authenticate } from "../middleware/VerifyToken";
+import { AuthRequest } from "../middleware/VerifyToken";
 import path from "path";
 import fs from "fs";
 import { readPreviewFile } from "../utils/readPreview";
@@ -40,6 +40,8 @@ const discardUploads = (req: AuthRequest) => {
     fs.unlink(file.path, () => {});
   }
 };
+
+const safeFileName = (title: string) => title.replace(/[\\/:*?"<>|\r\n]/g, "_");
 
 const isFree = (d: { price_vnd: number | null; price_eth: number | null }) => !d.price_vnd && !d.price_eth;
 
@@ -157,11 +159,8 @@ export const getPreview = async (req: AuthRequest, res: Response) => {
 
 export const downloadFile = async (req: AuthRequest, res: Response) => {
   try {
-    // Link tải trên trình duyệt không gửi được header nên chấp nhận thêm ?token=
-    const queryToken = typeof req.query.token === "string" ? req.query.token : "";
-    let user = req.user;
-    if (!user && queryToken) user = (await authenticate(queryToken)).user;
-
+    // Không nhận token trên địa chỉ: link sẽ nằm trong lịch sử trình duyệt và dễ bị gửi cho người khác
+    const user = req.user;
     const dataset = await datasetService.getById(req.params.id);
     if (!dataset) throw notFound("Dataset không tồn tại");
 
@@ -173,7 +172,7 @@ export const downloadFile = async (req: AuthRequest, res: Response) => {
     }
 
     const filePath = filePathOf(dataset);
-    return res.download(filePath, path.basename(filePath));
+    return res.download(filePath, `${safeFileName(dataset.title)}${path.extname(filePath)}`);
   } catch (err) {
     return sendError(res, err);
   }
@@ -186,7 +185,7 @@ export const downloadSample = async (req: AuthRequest, res: Response) => {
     if (path.extname(filePath).toLowerCase() !== ".csv") throw badRequest("Only CSV supported for sample download.");
 
     const sample = buildCsvSample(filePath, 50, fullAccess || isFree(dataset) ? 1 : FREE_LOOK_FRACTION);
-    res.attachment(`${dataset.title.replace(/[\\/:*?"<>|]/g, "_")}_sample.csv`);
+    res.attachment(`${safeFileName(dataset.title)}_sample.csv`);
     res.type("text/csv; charset=utf-8").send(sample);
   } catch (err) {
     sendError(res, err, "message");

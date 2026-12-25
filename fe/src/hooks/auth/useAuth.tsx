@@ -1,20 +1,25 @@
+import { tr } from "@/lib/i18n";
+import { useLanguage } from "@/context/LanguageContext";
 import { useMutation } from '@tanstack/react-query';
 import { login, logout, register } from '@/services/authService';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner'; // dùng sonner thay cho toast cũ
-import { User } from 'lucide-react';
+import { RegisterInput } from '@/types/index';
 import { decodeToken } from '@/lib/decodeToken';
 import { apiError } from '@/lib/apiError';
+import { useSubmitLock } from '@/hooks/useSubmitLock';
 
 export const useAuth = () => {
+  useLanguage(); // vẽ lại khi đổi ngôn ngữ
     const router = useRouter();
+    const lockRegister = useSubmitLock();
 
 
     const loginMutation = useMutation({
         mutationFn: login,
         onSuccess: (data) => {
             const decodedToken = decodeToken(data.token);
-            toast.success("Đăng nhập thành công");
+            toast.success(tr("Đăng nhập thành công"));
 
             // console.log("Decoded Token:", decodedToken);
 
@@ -28,9 +33,9 @@ export const useAuth = () => {
         },
         onError: (error: any) => {
             if (error.response?.status === 401) {
-                toast.error("Sai email hoặc mật khẩu. Vui lòng thử lại.");
+                toast.error(tr("Sai email hoặc mật khẩu. Vui lòng thử lại."));
             } else {
-                toast.error(apiError(error, "Không đăng nhập được, kiểm tra lại kết nối tới máy chủ."));
+                toast.error(apiError(error, tr("Không đăng nhập được, kiểm tra lại kết nối tới máy chủ.")));
             }
         },
     });
@@ -38,31 +43,33 @@ export const useAuth = () => {
     const registerMutation = useMutation({
         mutationFn: register,
         onSuccess: () => {
-            toast.success('Đăng ký thành công');
+            toast.success(tr("Đăng ký thành công"));
             router.push('/login');
         },
         onError: (error) => {
-            toast.error(apiError(error, 'Đăng ký thất bại'));
+            toast.error(apiError(error, tr("Đăng ký thất bại")));
         },
     });
 
     const logoutMutation = useMutation({
         mutationFn: logout,
         onSuccess: () => {
-            toast.success('Đăng xuất thành công');
+            toast.success(tr("Đăng xuất thành công"));
             router.push('/login');
         },
         onError: () => {
-            toast.error('Đăng xuất thất bại');
+            toast.error(tr("Đăng xuất thất bại"));
         },
     });
 
     return {
         login: loginMutation.mutate,
         loginLoading: loginMutation.status === 'pending',
-        register: registerMutation.mutate,
-        registerLoading: registerMutation.status === 'success',
+        // Đăng ký xong thì giữ khoá: trang sắp chuyển, bấm thêm sẽ báo "email đã tồn tại" dù đã thành công
+        register: (data: RegisterInput) =>
+            lockRegister(() => registerMutation.mutateAsync(data).then(() => true, () => false)),
+        registerLoading: registerMutation.isPending || registerMutation.isSuccess,
         logout: logoutMutation.mutate,
-        logoutLoading: logoutMutation.status === 'error',
+        logoutLoading: logoutMutation.isPending,
     };
 };

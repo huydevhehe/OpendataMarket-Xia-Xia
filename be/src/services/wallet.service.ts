@@ -6,6 +6,9 @@ import { badRequest, notFound, optionalString, requireString } from "../utils/ht
 
 const MAX_BALANCE = 2_000_000_000; // cột Int 32-bit
 
+/** Nội dung chuyển khoản riêng của từng người, để admin biết ai vừa chuyển tiền */
+export const transferCode = (userId: string) => `ODM${userId.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
+
 const ensureWallet = (userId: string) =>
   prisma.wallet.upsert({ where: { user_id: userId }, create: { user_id: userId }, update: {} });
 
@@ -19,6 +22,7 @@ export const getMyWallet = async (user: UserPayload) => {
   return {
     wallet,
     transactions: txns,
+    transfer_code: transferCode(user.user_id),
   };
 };
 

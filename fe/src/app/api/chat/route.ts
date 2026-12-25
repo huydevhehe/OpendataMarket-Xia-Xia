@@ -20,6 +20,7 @@ function normalizeVN(str: string) {
     .toLowerCase()
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
+    .replace(/đ/g, "d")
     .replace(/[^a-z0-9\s]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -51,7 +52,7 @@ const KNOWLEDGE = [
       "資料集 (Dataset) 是經過結構化整理的數據檔案集合（如 CSV、Excel、JSON 等），廣泛應用於商業智慧報表、學術研究或機器學習 AI 模型訓練。\n(Dataset là tập dữ liệu có cấu trúc dùng cho phân tích hoặc huấn luyện mô hình AI.)",
   },
   {
-    keywords: ["gia", "mua dataset", "thanh toan", "mua nhu the nao", "價格", "購買資料", "如何付款", "付款方式", "儲值"],
+    keywords: ["gia", "mua dataset", "thanh toan", "mua nhu the nao", "價格", "購買資料", "如何付款", "付款方式", "儲值", "nap tien", "購買", "錢包"],
     answer:
       "平台全站採新臺幣 (NT$) 計價，支援台灣 Pay 掃碼付款及 ATM 跨行轉帳儲值至錢包。購買後資金由系統智慧代管 (Escrow) 3天，保障買賣雙方權益，確認後可隨時下載完整檔案。\n(Thanh toán bằng NT$ qua Taiwan Pay / ATM chuyển khoản ngân hàng, có cơ chế ký quỹ Escrow bảo vệ 3 ngày.)",
   },
@@ -68,22 +69,27 @@ function scoreForKeyword(msgTokens: string[], key: string) {
     .filter((w) => w.length >= 2);
   if (!keyTokens.length) return 0;
   const msg = msgTokens.join(" ");
-  if (msg.includes(keyTokens.join(" "))) return 10;
+  // So cả từ: "gia" không được khớp trong "giao thong"
+  if (` ${msg} `.includes(` ${keyTokens.join(" ")} `)) return 10;
   let s = 0;
   for (const t of keyTokens) if (msgTokens.includes(t)) s += 2;
   return s;
 }
-function searchLocalAnswer(text: string) {
+function searchLocalAnswer(text: string, minScore = 3) {
   const msgNorm = normalizeVN(text);
   const msgTokens = msgNorm.split(" ").filter(Boolean);
   let best = { score: 0, answer: null as string | null };
   for (const item of KNOWLEDGE) {
     let maxK = 0;
-    for (const k of item.keywords)
-      maxK = Math.max(maxK, scoreForKeyword(msgTokens, k));
+    for (const k of item.keywords) {
+      // Tiếng Trung không tách từ bằng dấu cách nên so trực tiếp trên câu gốc
+      // Nhiều mục cùng khớp thì lấy cụm dài hơn: "購買資料" thắng "資料集"
+      const score = /[\u3400-\u9fff]/.test(k) ? (text.includes(k) ? 10 + k.length / 100 : 0) : scoreForKeyword(msgTokens, k);
+      maxK = Math.max(maxK, score);
+    }
     if (maxK > best.score) best = { score: maxK, answer: item.answer };
   }
-  return best.score >= 3 ? best.answer : null;
+  return best.score >= minScore ? best.answer : null;
 }
 /* ==================================== */
 
@@ -210,7 +216,7 @@ async function checkUrlWithVirusTotal(
     return {
       level: "unknown",
       note:
-        "ℹ️ Hệ thống chưa cấu hình VIRUSTOTAL_API_KEY nên chỉ cảnh báo link ở mức cơ bản.",
+        "ℹ️ Hiện chưa quét được link này. Bạn chỉ nên mở nếu tin tưởng người gửi, và đừng nhập mật khẩu hay thông tin ngân hàng trên trang lạ.",
     };
   }
 
@@ -425,9 +431,6 @@ function analyzeFileMeta(meta?: FileMeta) {
 
 /* ========= LLM ========= */
 async function callLLM(history: any[], message: string) {
-  if (!API_KEY) {
-    return "Hệ thống AI đang tạm thời chưa cấu hình OPENROUTER_API_KEY. Vui lòng liên hệ quản trị viên.";
-  }
   console.log("--- Calling OpenRouter ---");
   console.log("Model:", "openai/gpt-oss-120b:free");
 
@@ -618,6 +621,15 @@ export async function POST(req: Request) {
       return makeResponse(reply);
     }
 
+    // Câu trả lời mẫu có dạng "tiếng Trung\n(tiếng Việt)"
+    const makeLocal = (answer: string) => {
+      const [zh, vi] = answer.split("\n(");
+      return makeResponse(isVN && vi ? vi.replace(/\)$/, "") : zh);
+    };
+    // Chưa có khoá AI mà câu hỏi khớp nguyên một cụm trong câu hỏi thường gặp thì trả lời luôn
+    const exact = API_KEY ? null : searchLocalAnswer(msg, 10);
+    if (exact) return makeLocal(exact);
+
     // 6) Nếu câu hỏi ngoài phạm vi sàn → từ chối
     if (!isOnTopic(msg, low)) {
       const reply = isVN
@@ -626,9 +638,16 @@ export async function POST(req: Request) {
       return makeResponse(reply);
     }
 
-    // 7) Local FAQ (Tạm tắt để test model AI mới)
-    // const local = searchLocalAnswer(msg);
-    // if (local) return makeResponse(local);
+    // 7) Chưa có khoá AI: trả lời bằng câu hỏi thường gặp, không nói chuyện cấu hình với khách
+    if (!API_KEY) {
+      const answer = searchLocalAnswer(msg);
+      if (answer) return makeLocal(answer);
+      return makeResponse(
+        isVN
+          ? "Mình chưa trả lời được câu này. Bạn có thể hỏi về cách mua dataset, nạp tiền, đăng ký tài khoản, hoặc gửi câu hỏi ở trang Liên hệ để quản trị viên trả lời."
+          : "這個問題我暫時無法回答。您可以詢問如何購買資料集、錢包儲值或註冊帳號，也可以到「聯絡我們」頁面留言，管理員會回覆您。"
+      );
+    }
 
     // 8) Gọi AI
     const ai = await callLLM(history, msg);

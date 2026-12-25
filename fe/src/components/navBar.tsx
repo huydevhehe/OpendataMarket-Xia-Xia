@@ -1,6 +1,8 @@
 "use client";
 
 /* ====== IMPORT GIỮ CHỨC NĂNG CŨ ====== */
+import { tr } from "@/lib/i18n";
+import { getToken, logoutAndRedirect } from "@/lib/session";
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -96,7 +98,7 @@ export default function Navbar() {
   // lấy token từ localStorage
   useEffect(() => {
     if (typeof window !== "undefined") {
-      const storedToken = localStorage.getItem("accessToken");
+      const storedToken = getToken();
       setToken(storedToken);
     }
   }, []);
@@ -127,8 +129,7 @@ export default function Navbar() {
   const isAdmin = userRole === "ADMIN";
 
   const handleLogout = () => {
-    localStorage.removeItem("accessToken");
-    window.location.reload();
+    logoutAndRedirect("/");
   };
 
   const { locale, toggleLocale, t } = useLanguage();
@@ -197,7 +198,7 @@ export default function Navbar() {
             <button
               onClick={toggleLocale}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-purple-500/40 bg-purple-950/50 hover:bg-purple-900/60 text-xs font-semibold text-purple-200 transition-all shadow-sm hover:scale-105"
-              title="切換語言 / Đổi ngôn ngữ"
+              title={tr("Đổi ngôn ngữ")}
             >
               <Globe className="w-3.5 h-3.5 text-purple-400" />
               <span>{locale === "zh-TW" ? "🇹🇼 繁體中文" : "🇻🇳 Tiếng Việt"}</span>
@@ -429,7 +430,7 @@ export default function Navbar() {
           partnerName={
             activeConversation.seller?.full_name ||
             activeConversation.buyer?.full_name ||
-            "Người dùng"
+            tr("Người dùng")
           }
           onClose={() => setIsChatOpen(false)}
         />

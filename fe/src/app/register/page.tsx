@@ -1,5 +1,6 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
 import React, { useState } from 'react';
 import { useAuth } from '@/hooks/auth/useAuth';
 import { FaUser, FaLock, FaPhone, FaWallet, FaUniversity, FaEnvelope } from "react-icons/fa";
@@ -64,7 +65,7 @@ export default function RegisterForm() {
         { name: "email", label: t("auth.email"), placeholder: t("auth.emailPlaceholder"), icon: <FaEnvelope />, type: "email" },
         { name: "password", label: t("auth.password"), placeholder: t("auth.passwordPlaceholder"), icon: <FaLock />, type: "password" },
         { name: "phone_number", label: t("auth.phone"), placeholder: t("auth.phonePlaceholder"), icon: <FaPhone /> },
-        { name: "bank_name", label: t("auth.bankName"), placeholder: "004 臺灣銀行 / 822 中國信託", icon: <FaUniversity /> },
+        { name: "bank_name", label: t("auth.bankName"), placeholder: tr("004 臺灣銀行 / 822 中國信託"), icon: <FaUniversity /> },
         { name: "bank_account", label: t("auth.bankAccount"), placeholder: "004-xxxx-xxxxxx", icon: <FaUniversity /> },
         { name: "wallet_address", label: t("auth.walletAddress"), placeholder: "0x...", icon: <FaWallet />, optional: true },
     ];
@@ -83,7 +84,7 @@ export default function RegisterForm() {
                     {registerFields.map((field) => (
                         <div key={field.name}>
                             <label htmlFor={field.name} className="block text-sm font-medium mb-1">
-                                {field.label} {field.optional && <span className="text-xs text-gray-400">(選填)</span>}
+                                {field.label} {field.optional && <span className="text-xs text-gray-400">{tr("(選填)")}</span>}
                             </label>
                             <div className="flex items-center border border-purple-500 rounded-xl px-3 py-2 bg-gray-900 focus-within:ring-2 focus-within:ring-purple-400">
                                 <span className="text-purple-400 mr-2">{field.icon}</span>

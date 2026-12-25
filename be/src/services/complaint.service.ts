@@ -25,6 +25,8 @@ export async function createComplaint(buyerId: string, body: any) {
       data: { status: "DISPUTED" },
     });
     if (frozen.count !== 1) {
+      // Bấm hai lần: lần trước vừa tạo xong khiếu nại nên escrow đã đổi trạng thái
+      if (await tx.complaint.findUnique({ where: { order_id } })) throw conflict("Đơn hàng này đã có khiếu nại");
       throw conflict("Đơn hàng đã giải ngân hoặc đã hoàn tiền, không thể khiếu nại");
     }
 

@@ -24,8 +24,9 @@ export const getDatasetById = async (id: string) => {
 
 // 📌 Lấy dataset theo sellerId (public)
 export const getDatasetBySellerId = async (id: string) => {
-    const res = await axios.get<Dataset[]>(`/dataset/seller/${id}`);
-    return res.data;
+    // Backend bọc danh sách trong { message, data }
+    const res = await axios.get<{ data: Dataset[] }>(`/dataset/seller/${id}`);
+    return res.data.data;
 };
 // 📌 Lấy dataset theo tên seller (public)
 export const getDatasetBySellerName = async (name: string) => {

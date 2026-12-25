@@ -1,5 +1,7 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
+import { API_BASE } from "@/lib/apiBase";
 import { useState, FormEvent } from "react";
 import { Grid3X3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,15 +10,15 @@ import { DatasetCard } from "@/components/datasetCard";
 import { Dataset, Category } from "@/types/index";
 import { useActiveDatasets } from "@/hooks/dataset/useDataset";
 import { useCategories } from "@/hooks/category/useCategory";
+import LoadError from "@/components/LoadError";
+import { apiError } from "@/lib/apiError";
 import { motion } from "framer-motion";
 import { useLanguage } from "@/context/LanguageContext";
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:3001";
 
 // Hook filter dataset theo category (GIỮ NGUYÊN)
 const useDatasetsWithFilter = (categoryId: string | null) => {
-  const { data: allDatasets = [], isLoading } = useActiveDatasets();
+  const { data: allDatasets = [], isLoading, error, refetch } = useActiveDatasets();
 
   const filteredDatasets = categoryId
     ? allDatasets.filter(
@@ -24,7 +26,7 @@ const useDatasetsWithFilter = (categoryId: string | null) => {
       )
     : allDatasets;
 
-  return { data: filteredDatasets, isLoading };
+  return { data: filteredDatasets, isLoading, error, refetch };
 };
 
 export function FeaturedDatasets() {
@@ -32,7 +34,7 @@ export function FeaturedDatasets() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const { data: categories = [], isLoading: categoriesLoading } =
     useCategories();
-  const { data: datasets = [], isLoading: datasetsLoading } =
+  const { data: datasets = [], isLoading: datasetsLoading, error, refetch } =
     useDatasetsWithFilter(selectedCategory);
 
   // ===== STATE & HANDLER CHO AI SEARCH (GIỮ NGUYÊN) =====
@@ -40,10 +42,6 @@ export function FeaturedDatasets() {
   const [aiReply, setAiReply] = useState<string | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiDatasets, setAiDatasets] = useState<Dataset[] | null>(null);
-
-  const handleViewDataset = (dataset: Dataset) => {
-    window.location.href = `/dataset/${dataset.dataset_id}`;
-  };
 
   const handleAskAI = async (e: FormEvent) => {
     e.preventDefault();
@@ -56,13 +54,14 @@ export function FeaturedDatasets() {
       setAiReply(null);
       setAiDatasets(null);
 
-      const res = await fetch(`${API_BASE_URL}/ai/search`, {
+      const res = await fetch(`${API_BASE}/ai/search`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query }),
+        body: JSON.stringify({ query, locale: language }),
       });
 
       const data = await res.json();
+      if (!res.ok) throw data;
 
       setAiReply(data?.reply ?? null);
 
@@ -74,9 +73,12 @@ export function FeaturedDatasets() {
     } catch (error) {
       console.error("AI search error:", error);
       setAiReply(
-        language === "zh-TW"
-          ? "AI 搜尋推薦功能暫時忙碌中，請稍候重試。"
-          : "Có lỗi khi hỏi AI gợi ý dataset. Bạn thử lại sau giúp mình nhé."
+        apiError(
+          error,
+          language === "zh-TW"
+            ? "AI 搜尋推薦功能暫時忙碌中，請稍候重試。"
+            : "Có lỗi khi hỏi AI gợi ý dataset. Bạn thử lại sau giúp mình nhé."
+        )
       );
       setAiDatasets(null);
     } finally {
@@ -142,7 +144,7 @@ export function FeaturedDatasets() {
 
           {aiReply && (
             <p className="mt-3 text-sm sm:text-base text-purple-200/90 max-w-2xl mx-auto bg-slate-900/60 border border-purple-500/30 rounded-2xl px-4 py-3">
-              {aiReply}
+              {tr(aiReply)}
             </p>
           )}
         </motion.div>
@@ -227,6 +229,8 @@ export function FeaturedDatasets() {
               </div>
             ))}
           </motion.div>
+        ) : error && !aiDatasets ? (
+          <LoadError error={error} onRetry={refetch} />
         ) : (
           <motion.div
             className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"
@@ -245,7 +249,6 @@ export function FeaturedDatasets() {
               >
                 <DatasetCard
                   dataset={dataset}
-                  onView={handleViewDataset}
                   className="w-full h-auto relative z-0 rounded-xl transition-all duration-300 hover:scale-105 bg-black/40 backdrop-blur-md border border-purple-500/20 shadow-lg hover:shadow-purple-500/20"
                 />
               </motion.div>
@@ -260,9 +263,7 @@ export function FeaturedDatasets() {
                 viewport={{ once: false, amount: 0.2 }}
                 transition={{ duration: 0.6 }}
               >
-                AI không tìm được dataset phù hợp với mô tả của bạn.
-                Bạn thử mô tả cụ thể hơn, đổi từ khóa hoặc chọn bộ lọc phía trên
-                nhé.
+                {tr("AI không tìm được dataset phù hợp với mô tả của bạn. Bạn thử mô tả cụ thể hơn, đổi từ khóa hoặc chọn bộ lọc phía trên nhé.")}
               </motion.p>
             )}
           </motion.div>
@@ -283,7 +284,7 @@ export function FeaturedDatasets() {
             onClick={() => (window.location.href = "/marketplace")}
           >
             <Grid3X3 className="mr-2 h-5 w-5" />
-            Xem tất cả dataset
+            {tr("Xem tất cả dataset")}
           </Button>
         </motion.div>
       </div>

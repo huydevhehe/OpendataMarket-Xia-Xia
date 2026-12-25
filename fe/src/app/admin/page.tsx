@@ -18,6 +18,8 @@ import WalletAdminFeature from "@/features/admin/wallet.admin";
 // ⭐ THÊM MỚI: KHIẾU NẠI ADMIN
 import AdminComplaintPage from "@/features/admin/complaints.admin";
 import AdminDepositPage from "@/features/admin/deposit.admin";
+import AdminDashboard from "@/features/admin/dashboard.admin";
+import AdminMessages from "@/features/admin/messages.admin";
 
 export default function AdminHome() {
   useAuthGuard();
@@ -26,7 +28,7 @@ export default function AdminHome() {
   // Nhớ tab đang mở để tải lại trang không bị về "Bảng điều khiển"
   useEffect(() => {
     const saved = sessionStorage.getItem("adminTab");
-    if (saved) setTab(saved);
+    if (saved && saved !== "settings") setTab(saved); // bản cũ có tab "settings"
   }, []);
 
   const selectTab = (key: string) => {
@@ -34,21 +36,15 @@ export default function AdminHome() {
     setTab(key);
   };
 
-  const SIDEBAR_WIDTH_CLASS = "w-64";
-
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 text-white overflow-x-hidden">
       <div className="relative z-0">
         <Background />
         <div className="flex">
-          <div
-            className={`fixed top-0 left-0 h-screen ${SIDEBAR_WIDTH_CLASS} z-10`}
-          >
-            <AdminSidebar currentTab={tab} onSelectTab={selectTab} />
-          </div>
+          <AdminSidebar currentTab={tab} onSelectTab={selectTab} />
 
-          <main className="flex-1 p-6 text-white hidden-scrollbar ml-64">
-            {tab === "dashboard" && <div>📊 Trang tổng quan</div>}
+          <main className="flex-1 min-w-0 p-4 pt-20 md:p-6 text-white hidden-scrollbar md:ml-64">
+            {tab === "dashboard" && <AdminDashboard onSelectTab={selectTab} />}
 
             {tab === "users" && <UserManager />}
             {tab === "datasets" && <AdminDatasetPage />}
@@ -68,7 +64,7 @@ export default function AdminHome() {
             {/* ⭐ DUYỆT NẠP TIỀN */}
             {tab === "deposits" && <AdminDepositPage />}
 
-            {tab === "settings" && <div>⚙️ Cài đặt hệ thống</div>}
+            {tab === "messages" && <AdminMessages />}
           </main>
         </div>
       </div>
